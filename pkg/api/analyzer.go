@@ -28,6 +28,9 @@ const (
 	// Using the seconds from mp_buytime which is 20 seconds may leads to inaccurate results since during this timelapse
 	// players may have throw grenades, been killed...
 	equipmentValueDelaySeconds = 7
+	// Value of m_nMatchAbortedEarlyReason when a CS2 match is cancelled because a player got a VAC live ban, seen in a
+	// Valve matchmaking demo cancelled at the end of a round.
+	matchAbortedEarlyReasonVacLiveBan = 3
 )
 
 type Analyzer struct {
@@ -1544,14 +1547,9 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 				abortedProp := entity.Property("m_pGameRules.m_nMatchAbortedEarlyReason")
 				if abortedProp != nil {
 					abortedProp.OnUpdate(func(val st.PropertyValue) {
-						reason := val.Int()
-						if reason == 0 {
-							return
+						if val.Int() == matchAbortedEarlyReasonVacLiveBan {
+							analyzer.match.HasVacLiveBan = true
 						}
-
-						// TODO notImplemented Find a demo with a VAC live ban to get the correct value
-						fmt.Println("Match aborted with reason", reason)
-						analyzer.match.HasVacLiveBan = true
 					})
 				} else {
 					// Old demos
