@@ -649,6 +649,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				converters.Float64ToString(shot.PlayerVelocityY),
 				converters.Float64ToString(shot.PlayerVelocityZ),
 				converters.Float32ToString(shot.RecoilIndex),
+				converters.IntToString(int(shot.FireMode)),
 				converters.Float64ToString(shot.AimPunchAngleX),
 				converters.Float64ToString(shot.AimPunchAngleY),
 				converters.Float64ToString(shot.ViewPunchAngleX),
