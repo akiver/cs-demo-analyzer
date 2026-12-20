@@ -4,17 +4,33 @@ import (
 	"fmt"
 
 	"github.com/akiver/cs-demo-analyzer/internal/math"
+	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
+	"github.com/akiver/cs-demo-analyzer/pkg/model"
 	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/common"
 	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/events"
 )
+
+func isUtilityDamage(analyzer *Analyzer, event events.PlayerHurt) bool {
+	switch event.WeaponString {
+	case "inferno":
+		return true
+	case "hegrenade":
+		if event.Attacker == nil {
+			return false
+		}
+		tick, ok := analyzer.lastHeGrenadeExplosionTickByPlayer[event.Attacker]
+		return ok && tick == analyzer.currentTick()
+	default:
+		return false
+	}
+}
 
 func newDamageFromGameEvent(analyzer *Analyzer, event events.PlayerHurt) *Damage {
 	if event.Weapon == nil {
 		fmt.Println("Player hurt event without weapon occurred")
 		return nil
 	}
-	parser := analyzer.parser
 	match := analyzer.match
 	attackerSteamID := uint64(0)
 	attackerSide := common.TeamUnassigned
@@ -27,9 +43,8 @@ func newDamageFromGameEvent(analyzer *Analyzer, event events.PlayerHurt) *Damage
 		isAttackerControllingBot = event.Attacker.IsControllingBot()
 	}
 
-	return &Damage{
+	damage := &Damage{
 		RoundNumber:              analyzer.currentRound.Number,
-		Frame:                    parser.CurrentFrame(),
 		Tick:                     analyzer.currentTick(),
 		HealthDamage:             math.Max(0, event.HealthDamageTaken),
 		ArmorDamage:              math.Max(0, event.ArmorDamageTaken),
@@ -49,5 +64,9 @@ func newDamageFromGameEvent(analyzer *Analyzer, event events.PlayerHurt) *Damage
 		WeaponType:               getEquipmentWeaponType(*event.Weapon),
 		HitGroup:                 constants.HitGroup(event.HitGroup),
 		WeaponUniqueID:           event.Weapon.UniqueID().String(),
+		TimeToDamage:             model.NoTimeToDamage,
 	}
+	modelaccess.SetIsUtilityDamage(damage, isUtilityDamage(analyzer, event))
+
+	return damage
 }

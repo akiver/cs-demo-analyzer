@@ -5,7 +5,6 @@ import (
 )
 
 type Damage struct {
-	Frame                    int                  `json:"frame"`
 	Tick                     int                  `json:"tick"`
 	RoundNumber              int                  `json:"roundNumber"`
 	HealthDamage             int                  `json:"healthDamage"`
@@ -26,6 +25,10 @@ type Damage struct {
 	WeaponName               constants.WeaponName `json:"weaponName"`
 	WeaponType               constants.WeaponType `json:"weaponType"`
 	WeaponUniqueID           string               `json:"weaponUniqueId"`
+	// Milliseconds between the moment the attacker saw the victim and this damage, only set on the first damage of an
+	// engagement with a firearm and when the map geometry is available, -1 otherwise.
+	TimeToDamage    int `json:"timeToDamage"`
+	isUtilityDamage bool
 }
 
 func (damage *Damage) IsGrenadeWeapon() bool {

@@ -6,10 +6,7 @@ import (
 )
 
 func newClutch(analyzer *Analyzer, clutcher *common.Player, side common.Team, opponentCount int) *Clutch {
-	parser := analyzer.parser
-
 	return &Clutch{
-		Frame:             parser.CurrentFrame(),
 		Tick:              analyzer.currentTick(),
 		Side:              constants.Side(side),
 		OpponentCount:     opponentCount,

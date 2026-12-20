@@ -5,7 +5,6 @@ import (
 )
 
 type PlayerFlashed struct {
-	Frame                   int            `json:"frame"`
 	Tick                    int            `json:"tick"`
 	RoundNumber             int            `json:"roundNumber"`
 	Duration                float32        `json:"duration"`
@@ -17,4 +16,7 @@ type PlayerFlashed struct {
 	FlasherName             string         `json:"flasherName"`
 	FlasherSide             constants.Side `json:"flasherSide"`
 	IsFlasherControllingBot bool           `json:"isFlasherControllingBot"`
+	// The flashbang exploded in front of the flashed player (less than 90° from where they were looking).
+	// The in-game scoreboard counts an enemy as flashed only in this case.
+	IsFlashedFacingFlashbang bool `json:"isFlashedFacingFlashbang"`
 }

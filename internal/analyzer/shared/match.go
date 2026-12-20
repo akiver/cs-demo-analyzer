@@ -52,6 +52,7 @@ func NewMatch(source constants.DemoSource, demoInfo *demo.Demo) model.Match {
 		PlayersBuy:                []*model.PlayerBuy{},
 		PlayerEconomies:           []*model.PlayerEconomy{},
 		PlayerPositions:           []*model.PlayerPosition{},
+		PlayerPositionSamples:     []*model.PlayerPositionSample{},
 		GrenadePositions:          []*model.GrenadePosition{},
 		GrenadeBounces:            []*model.GrenadeBounce{},
 		InfernoPositions:          []*model.InfernoPosition{},

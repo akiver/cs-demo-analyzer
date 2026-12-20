@@ -5,7 +5,6 @@ import (
 )
 
 type GrenadeBounce struct {
-	Frame            int                  `json:"frame"`
 	Tick             int                  `json:"tick"`
 	RoundNumber      int                  `json:"roundNumber"`
 	GrenadeID        string               `json:"grenadeId"`

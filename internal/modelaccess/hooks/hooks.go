@@ -19,4 +19,14 @@ var (
 	SetChickenID           any
 	HostageEntity          any
 	SetHostageEntity       any
+	SetIsUtilityDamage     any
+	SpoolPositions         any
+	SpillPositions         any
+	PositionsSpoolError    any
+	ClosePositionsSpool    any
+	EachPlayerPositions    any
+	EachGrenadePositions   any
+	EachInfernoPositions   any
+	EachChickenPositions   any
+	EachHostagePositions   any
 )

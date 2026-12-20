@@ -8,18 +8,47 @@ import (
 	st "github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/sendtables"
 )
 
+func getFireMode(weaponEntity st.Entity, isSource2 bool) constants.FireMode {
+	if weaponEntity == nil {
+		return constants.FireModePrimary
+	}
+
+	if prop, exists := weaponEntity.PropertyValue("m_weaponMode"); exists {
+		// The mode is an unsigned integer in CS2 demos and a signed integer in CS:GO demos.
+		switch mode := prop.Any.(type) {
+		case uint64:
+			if mode == 1 {
+				return constants.FireModeSecondary
+			}
+		case int:
+			if mode == 1 {
+				return constants.FireModeSecondary
+			}
+		}
+	}
+
+	// A CS2 demo gives the state of the weapon after the shot. The AWP and SSG 08 unzoom after a shot, so their mode is
+	// already back to primary while their zoom level is still the one of the shot.
+	if isSource2 {
+		if zoomLevel, exists := entityIntProperty(weaponEntity, "m_zoomLevel"); exists && zoomLevel > 0 {
+			return constants.FireModeSecondary
+		}
+	}
+
+	return constants.FireModePrimary
+}
+
 func newShot(analyzer *Analyzer, event events.WeaponFire) *Shot {
 	shooter := event.Shooter
 	if shooter == nil {
 		return nil
 	}
 
-	var weaponEntity st.Entity
+	// The weapon that fired is not the active one when the player switched weapons in the tick of the shot.
+	weaponEntity := event.Weapon.Entity
 	activeWeapon := shooter.ActiveWeapon()
-	if activeWeapon != nil {
+	if activeWeapon != nil && (weaponEntity == nil || activeWeapon.Type == event.Weapon.Type) {
 		weaponEntity = activeWeapon.Entity
-	} else if event.Weapon.Entity != nil {
-		weaponEntity = event.Weapon.Entity
 	}
 
 	var recoilIndex float32
@@ -50,7 +79,6 @@ func newShot(analyzer *Analyzer, event events.WeaponFire) *Shot {
 	velocity := shooter.Velocity()
 
 	return &Shot{
-		Frame:                  analyzer.parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
 		WeaponName:             equipmentToWeaponName[event.Weapon.Type],
@@ -70,6 +98,7 @@ func newShot(analyzer *Analyzer, event events.WeaponFire) *Shot {
 		Yaw:                    shooter.ViewDirectionX(),
 		Pitch:                  shooter.ViewDirectionY(),
 		RecoilIndex:            recoilIndex,
+		FireMode:               getFireMode(weaponEntity, analyzer.isSource2),
 		AimPunchAngleX:         aimPunchAngle.X,
 		AimPunchAngleY:         aimPunchAngle.Y,
 		ViewPunchAngleX:        viewPunchAngle.X,

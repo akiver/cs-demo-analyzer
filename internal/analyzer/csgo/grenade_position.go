@@ -25,10 +25,8 @@ func newGrenadePositionFromProjectile(analyzer *Analyzer, projectile *common.Gre
 
 	velocity := thrower.Velocity()
 
-	parser := analyzer.parser
 	throwerTeam := thrower.Team
 	return &GrenadePosition{
-		Frame:            parser.CurrentFrame(),
 		Tick:             analyzer.currentTick(),
 		RoundNumber:      analyzer.currentRound.Number,
 		GrenadeID:        projectile.WeaponInstance.UniqueID().String(),

@@ -24,7 +24,6 @@ func newBombDefused(analyzer *Analyzer, event events.BombDefused) *BombDefused {
 	}
 
 	return &BombDefused{
-		Frame:                      parser.CurrentFrame(),
 		Tick:                       analyzer.currentTick(),
 		RoundNumber:                analyzer.currentRound.Number,
 		DefuserName:                player.Name,
