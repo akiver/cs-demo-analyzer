@@ -53,7 +53,7 @@ func computeTeamEconomyType(analyzer *Analyzer, team *common.TeamState) constant
 
 	teamSide := team.Team()
 	playerCount := getValidPlayerCount(team.Members())
-	equipmentValue := team.CurrentEquipmentValue()
+	equipmentValue := team.EquipmentValueCurrent()
 	if equipmentValue <= 1000*playerCount {
 		return constants.EconomyTypeEco
 	}

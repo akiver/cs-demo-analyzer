@@ -97,7 +97,7 @@ func newPlayerPosition(analyzer *Analyzer, player *common.Player) *PlayerPositio
 		case common.EqClassGrenade:
 			if weapon.Type() == common.EqFlash {
 				flashbangCount := player.FlashbangCount()
-				for i := uint64(0); i < flashbangCount; i++ {
+				for i := 0; i < flashbangCount; i++ {
 					current.Grenades = append(current.Grenades, constants.WeaponFlashbang)
 				}
 			} else {

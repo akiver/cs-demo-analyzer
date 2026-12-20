@@ -22,12 +22,12 @@ func (analyzer *Analyzer) computeTeamsEconomy(round *Round) {
 
 	stateTeamA := gameState.Team(common.Team(*match.TeamA.CurrentSide))
 	round.TeamAMoneySpent = stateTeamA.MoneySpentThisRound()
-	round.TeamAEquipmentValue = stateTeamA.CurrentEquipmentValue()
+	round.TeamAEquipmentValue = stateTeamA.EquipmentValueCurrent()
 	round.TeamAEconomyType = computeTeamEconomyType(analyzer, stateTeamA)
 
 	stateTeamB := gameState.Team(common.Team(*match.TeamB.CurrentSide))
 	round.TeamBMoneySpent = stateTeamB.MoneySpentThisRound()
-	round.TeamBEquipmentValue = stateTeamB.CurrentEquipmentValue()
+	round.TeamBEquipmentValue = stateTeamB.EquipmentValueCurrent()
 	round.TeamBEconomyType = computeTeamEconomyType(analyzer, stateTeamB)
 }
 

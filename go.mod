@@ -6,7 +6,7 @@ require (
 	github.com/golang/geo v0.0.0-20261106073233-5e8d6967632a
 	github.com/klauspost/compress v1.18.0
 	github.com/markus-wa/demoinfocs-golang/v4 v4.5.1
-	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-rc.2.0.20261220164857-774cd81bed9b
+	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-rc.2.0.20261220174208-ff533d2d213f
 	github.com/markus-wa/gobitread v0.2.6
 	github.com/pkg/errors v0.9.1
 	google.golang.org/protobuf v1.36.12
