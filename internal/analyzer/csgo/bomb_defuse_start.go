@@ -5,10 +5,8 @@ import (
 )
 
 func newBombDefuseStart(analyzer *Analyzer, player *common.Player) *BombDefuseStart {
-	parser := analyzer.parser
 
 	return &BombDefuseStart{
-		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
 		PlanterName:            player.Name,

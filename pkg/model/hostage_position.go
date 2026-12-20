@@ -9,7 +9,6 @@ type HostagePosition struct {
 	// Not exported because they are used only to group positions by hostage.
 	entityID    int
 	serialNum   int
-	Frame       int                    `json:"frame"`
 	Tick        int                    `json:"tick"`
 	RoundNumber int                    `json:"roundNumber"`
 	X           float64                `json:"x"`

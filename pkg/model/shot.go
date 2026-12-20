@@ -5,7 +5,6 @@ import (
 )
 
 type Shot struct {
-	Frame                  int                  `json:"frame"`
 	Tick                   int                  `json:"tick"`
 	RoundNumber            int                  `json:"roundNumber"`
 	WeaponName             constants.WeaponName `json:"weaponName"`
@@ -25,6 +24,7 @@ type Shot struct {
 	Yaw                    float32              `json:"yaw"`
 	Pitch                  float32              `json:"pitch"`
 	RecoilIndex            float32              `json:"recoilIndex"`
+	FireMode               constants.FireMode   `json:"fireMode"`
 	AimPunchAngleX         float64              `json:"aimPunchAngleX"`
 	AimPunchAngleY         float64              `json:"aimPunchAngleY"`
 	ViewPunchAngleX        float64              `json:"viewPunchAngleX"`

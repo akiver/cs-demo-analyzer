@@ -54,7 +54,16 @@ func appendBool(bytes []byte, value bool) []byte {
 
 // PostgreSQL bytea hex format
 func toBytea(bytes []byte) string {
-	return "\\x" + hex.EncodeToString(bytes)
+	// Encoded into a pre-sized builder so that only the final string is allocated, "\\x" + hex.EncodeToString()
+	// would allocate 3 times the size of the result (the bytes hex.EncodeToString() encodes into, its string copy
+	// and the concatenation).
+	var builder strings.Builder
+	builder.Grow(2 + hex.EncodedLen(len(bytes)))
+	builder.WriteString("\\x")
+	// Writing to a strings.Builder never fails.
+	_, _ = hex.NewEncoder(&builder).Write(bytes)
+
+	return builder.String()
 }
 
 var textArrayEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
@@ -134,6 +143,17 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 
 	outputPath = outputPath + string(os.PathSeparator) + match.DemoFileName
 
+	// The writers run concurrently, the first error is returned.
+	var exportErr error
+	var exportErrMutex sync.Mutex
+	var fail = func(err error) {
+		exportErrMutex.Lock()
+		defer exportErrMutex.Unlock()
+		if exportErr == nil {
+			exportErr = err
+		}
+	}
+
 	var writeDemo = func() {
 		line := []string{
 			match.Checksum,
@@ -182,6 +202,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			converters.IntToString(match.OvertimeCount),
 			converters.IntToString(match.MaxRounds),
 			converters.BoolToString(match.HasVacLiveBan),
+			match.MapGeometryChecksum,
 		}
 
 		csv.WriteLinesIntoCsvFile(outputPath+"_match.csv", [][]string{
@@ -255,6 +276,8 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				player.CrosshairShareCode,
 				converters.ColorToString(player.Color),
 				converters.IntToString(player.InspectWeaponCount),
+				converters.Float32ToString(player.AverageTimeToDamage()),
+				converters.Float32ToString(player.AverageTimeToKill()),
 				match.Checksum,
 			}
 			lines = append(lines, line)
@@ -308,164 +331,305 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			flashDurationRemaining []byte
 			isDucking              []byte
 			isAirborne             []byte
-			lastState              *playerState
-			stateTicks             []byte
-			isAlive                []byte
-			side                   []byte
-			money                  []byte
-			health                 []byte
-			armor                  []byte
-			hasHelmet              []byte
-			hasBomb                []byte
-			hasDefuseKit           []byte
-			isScoping              []byte
-			isDefusing             []byte
-			isPlanting             []byte
-			isGrabbingHostage      []byte
-			activeWeaponName       []string
-			equipments             []string
-			grenades               []string
-			pistols                []string
-			smgs                   []string
-			rifles                 []string
-			heavy                  []string
+			// Value rather than pointer: taking the address of the state built for each position would make
+			// every one of them escape to the heap.
+			lastState         playerState
+			hasState          bool
+			stateTicks        []byte
+			isAlive           []byte
+			side              []byte
+			money             []byte
+			health            []byte
+			armor             []byte
+			hasHelmet         []byte
+			hasBomb           []byte
+			hasDefuseKit      []byte
+			isScoping         []byte
+			isDefusing        []byte
+			isPlanting        []byte
+			isGrabbingHostage []byte
+			activeWeaponName  []string
+			equipments        []string
+			grenades          []string
+			pistols           []string
+			smgs              []string
+			rifles            []string
+			heavy             []string
 		}
-		positionsPerPlayer := make(map[playerRoundKey]*playerRoundPositions)
-		var orderedPositions []*playerRoundPositions
-		for _, position := range match.PlayerPositions {
+		// The weapon lists of a PlayerWeapons are joined once and re-used for every position sharing it, consecutive
+		// positions of a player share the same PlayerWeapons while the inventory doesn't change (see
+		// internPlayerWeapons) so joining per position would allocate 6 strings for each of the ~1M positions.
+		type joinedWeapons struct {
+			equipments string
+			grenades   string
+			pistols    string
+			smgs       string
+			rifles     string
+			heavy      string
+		}
+		// Reset for each chunk of positions, the PlayerWeapons of a chunk aren't referenced once it's processed.
+		var joinedWeaponsCache map[*PlayerWeapons]joinedWeapons
+		var joinWeapons = func(weapons *PlayerWeapons) joinedWeapons {
+			joined, exists := joinedWeaponsCache[weapons]
+			if !exists {
+				joined = joinedWeapons{
+					equipments: joinSortedWeaponNames(weapons.Equipments),
+					grenades:   joinSortedWeaponNames(weapons.Grenades),
+					pistols:    joinSortedWeaponNames(weapons.Pistols),
+					smgs:       joinSortedWeaponNames(weapons.SMGs),
+					rifles:     joinSortedWeaponNames(weapons.Rifles),
+					heavy:      joinSortedWeaponNames(weapons.Heavy),
+				}
+				joinedWeaponsCache[weapons] = joined
+			}
+
+			return joined
+		}
+
+		var keyOf = func(position *PlayerPosition) playerRoundKey {
 			// BOTs SteamID is always 0, the name is used to differentiate them.
 			// It's not used for real players because they may change their name during a match.
 			botName := ""
 			if position.SteamID64 == 0 {
 				botName = position.Name
 			}
-			key := playerRoundKey{
+
+			return playerRoundKey{
 				steamID:     position.SteamID64,
 				botName:     botName,
 				roundNumber: position.RoundNumber,
 			}
-			positions, exists := positionsPerPlayer[key]
-			if !exists {
-				positions = &playerRoundPositions{
-					steamID:     position.SteamID64,
-					name:        position.Name,
-					roundNumber: position.RoundNumber,
-					lastTick:    -1,
-				}
-				positionsPerPlayer[key] = positions
-				orderedPositions = append(orderedPositions, positions)
-			}
-
-			// Positions are sorted by frame and there may be multiple frames per tick.
-			if positions.lastTick == position.Tick {
-				continue
-			}
-			positions.lastTick = position.Tick
-
-			positions.ticks = appendInt32(positions.ticks, position.Tick)
-			positions.x = appendFloat32(positions.x, float32(position.X))
-			positions.y = appendFloat32(positions.y, float32(position.Y))
-			positions.z = appendFloat32(positions.z, float32(position.Z))
-			positions.yaw = appendFloat32(positions.yaw, position.Yaw)
-			positions.flashDurationRemaining = appendFloat32(positions.flashDurationRemaining, float32(position.FlashDurationRemaining))
-			positions.isDucking = appendBool(positions.isDucking, position.IsDucking)
-			positions.isAirborne = appendBool(positions.isAirborne, position.IsAirborne)
-
-			state := playerState{
-				isAlive:           position.IsAlive,
-				side:              position.Side,
-				money:             position.Money,
-				health:            position.Health,
-				armor:             position.Armor,
-				hasHelmet:         position.HasHelmet,
-				hasBomb:           position.HasBomb,
-				hasDefuseKit:      position.HasDefuseKit,
-				isScoping:         position.IsScoping,
-				isDefusing:        position.IsDefusing,
-				isPlanting:        position.IsPlanting,
-				isGrabbingHostage: position.IsGrabbingHostage,
-				activeWeaponName:  position.ActiveWeaponName.String(),
-				equipments:        joinSortedWeaponNames(position.Equipments),
-				grenades:          joinSortedWeaponNames(position.Grenades),
-				pistols:           joinSortedWeaponNames(position.Pistols),
-				smgs:              joinSortedWeaponNames(position.SMGs),
-				rifles:            joinSortedWeaponNames(position.Rifles),
-				heavy:             joinSortedWeaponNames(position.Heavy),
-			}
-			if positions.lastState != nil && *positions.lastState == state {
-				continue
-			}
-			positions.lastState = &state
-
-			positions.stateTicks = appendInt32(positions.stateTicks, position.Tick)
-			positions.isAlive = appendBool(positions.isAlive, state.isAlive)
-			positions.side = appendInt32(positions.side, int(state.side))
-			positions.money = appendInt32(positions.money, state.money)
-			positions.health = appendInt32(positions.health, state.health)
-			positions.armor = appendInt32(positions.armor, state.armor)
-			positions.hasHelmet = appendBool(positions.hasHelmet, state.hasHelmet)
-			positions.hasBomb = appendBool(positions.hasBomb, state.hasBomb)
-			positions.hasDefuseKit = appendBool(positions.hasDefuseKit, state.hasDefuseKit)
-			positions.isScoping = appendBool(positions.isScoping, state.isScoping)
-			positions.isDefusing = appendBool(positions.isDefusing, state.isDefusing)
-			positions.isPlanting = appendBool(positions.isPlanting, state.isPlanting)
-			positions.isGrabbingHostage = appendBool(positions.isGrabbingHostage, state.isGrabbingHostage)
-			positions.activeWeaponName = append(positions.activeWeaponName, state.activeWeaponName)
-			positions.equipments = append(positions.equipments, state.equipments)
-			positions.grenades = append(positions.grenades, state.grenades)
-			positions.pistols = append(positions.pistols, state.pistols)
-			positions.smgs = append(positions.smgs, state.smgs)
-			positions.rifles = append(positions.rifles, state.rifles)
-			positions.heavy = append(positions.heavy, state.heavy)
 		}
 
-		lines := [][]string{}
-		for _, positions := range orderedPositions {
+		// The positions are counted per player and round first so that the packed slices are allocated with their
+		// final capacity: growing them one value at a time would allocate (and copy) several times their final size.
+		// The count is an upper bound as the positions of a tick's extra frames are skipped below.
+		// The rows are written as they are built, their hex encoded positions would otherwise all be in memory at once.
+		writer := csv.NewFileWriter(outputPath + "_positions.csv")
+		defer writer.Close()
+		// The rows are per player and round. A chunk holds a round, or a part of a long round, so the rows of a round
+		// are written once a position of the next round is reached, before the next chunk is read.
+		positionsPerPlayer := make(map[playerRoundKey]*playerRoundPositions)
+		var orderedPositions []*playerRoundPositions
+		currentRoundNumber := -1
+		var writeRoundRows = func() {
+			for _, positions := range orderedPositions {
+				line := []string{
+					converters.IntToString(positions.roundNumber),
+					converters.Uint64ToString(positions.steamID),
+					positions.name,
+					toBytea(positions.ticks),
+					toBytea(positions.x),
+					toBytea(positions.y),
+					toBytea(positions.z),
+					toBytea(positions.yaw),
+					toBytea(positions.flashDurationRemaining),
+					toBytea(positions.isDucking),
+					toBytea(positions.isAirborne),
+					toBytea(positions.stateTicks),
+					toBytea(positions.isAlive),
+					toBytea(positions.side),
+					toBytea(positions.money),
+					toBytea(positions.health),
+					toBytea(positions.armor),
+					toBytea(positions.hasHelmet),
+					toBytea(positions.hasBomb),
+					toBytea(positions.hasDefuseKit),
+					toBytea(positions.isScoping),
+					toBytea(positions.isDefusing),
+					toBytea(positions.isPlanting),
+					toBytea(positions.isGrabbingHostage),
+					toTextArray(positions.activeWeaponName),
+					toTextArray(positions.equipments),
+					toTextArray(positions.grenades),
+					toTextArray(positions.pistols),
+					toTextArray(positions.smgs),
+					toTextArray(positions.rifles),
+					toTextArray(positions.heavy),
+					match.Checksum,
+				}
+				writer.Write(line)
+			}
+			clear(positionsPerPlayer)
+			clear(orderedPositions)
+			orderedPositions = orderedPositions[:0]
+		}
+		err := modelaccess.EachPlayerPositions(match, func(chunk []*PlayerPosition) error {
+			joinedWeaponsCache = make(map[*PlayerWeapons]joinedWeapons)
+			positionCounts := make(map[playerRoundKey]int)
+			for _, position := range chunk {
+				positionCounts[keyOf(position)]++
+			}
+
+			for _, position := range chunk {
+				if position.RoundNumber != currentRoundNumber {
+					writeRoundRows()
+					currentRoundNumber = position.RoundNumber
+				}
+				key := keyOf(position)
+				positions, exists := positionsPerPlayer[key]
+				if !exists {
+					count := positionCounts[key]
+					positions = &playerRoundPositions{
+						steamID:                position.SteamID64,
+						name:                   position.Name,
+						roundNumber:            position.RoundNumber,
+						lastTick:               -1,
+						ticks:                  make([]byte, 0, count*4),
+						x:                      make([]byte, 0, count*4),
+						y:                      make([]byte, 0, count*4),
+						z:                      make([]byte, 0, count*4),
+						yaw:                    make([]byte, 0, count*4),
+						flashDurationRemaining: make([]byte, 0, count*4),
+						isDucking:              make([]byte, 0, count),
+						isAirborne:             make([]byte, 0, count),
+					}
+					positionsPerPlayer[key] = positions
+					orderedPositions = append(orderedPositions, positions)
+				}
+
+				// Positions are sorted by frame and there may be multiple frames per tick.
+				if positions.lastTick == position.Tick {
+					continue
+				}
+				positions.lastTick = position.Tick
+
+				positions.ticks = appendInt32(positions.ticks, position.Tick)
+				positions.x = appendFloat32(positions.x, float32(position.X))
+				positions.y = appendFloat32(positions.y, float32(position.Y))
+				positions.z = appendFloat32(positions.z, float32(position.Z))
+				positions.yaw = appendFloat32(positions.yaw, position.Yaw)
+				positions.flashDurationRemaining = appendFloat32(positions.flashDurationRemaining, float32(position.FlashDurationRemaining))
+				positions.isDucking = appendBool(positions.isDucking, position.IsDucking)
+				positions.isAirborne = appendBool(positions.isAirborne, position.IsAirborne)
+
+				weapons := joinWeapons(position.PlayerWeapons)
+				state := playerState{
+					isAlive:           position.IsAlive,
+					side:              position.Side,
+					money:             position.Money,
+					health:            position.Health,
+					armor:             position.Armor,
+					hasHelmet:         position.HasHelmet,
+					hasBomb:           position.HasBomb,
+					hasDefuseKit:      position.HasDefuseKit,
+					isScoping:         position.IsScoping,
+					isDefusing:        position.IsDefusing,
+					isPlanting:        position.IsPlanting,
+					isGrabbingHostage: position.IsGrabbingHostage,
+					activeWeaponName:  position.ActiveWeaponName.String(),
+					equipments:        weapons.equipments,
+					grenades:          weapons.grenades,
+					pistols:           weapons.pistols,
+					smgs:              weapons.smgs,
+					rifles:            weapons.rifles,
+					heavy:             weapons.heavy,
+				}
+				if positions.hasState && positions.lastState == state {
+					continue
+				}
+				positions.lastState = state
+				positions.hasState = true
+
+				positions.stateTicks = appendInt32(positions.stateTicks, position.Tick)
+				positions.isAlive = appendBool(positions.isAlive, state.isAlive)
+				positions.side = appendInt32(positions.side, int(state.side))
+				positions.money = appendInt32(positions.money, state.money)
+				positions.health = appendInt32(positions.health, state.health)
+				positions.armor = appendInt32(positions.armor, state.armor)
+				positions.hasHelmet = appendBool(positions.hasHelmet, state.hasHelmet)
+				positions.hasBomb = appendBool(positions.hasBomb, state.hasBomb)
+				positions.hasDefuseKit = appendBool(positions.hasDefuseKit, state.hasDefuseKit)
+				positions.isScoping = appendBool(positions.isScoping, state.isScoping)
+				positions.isDefusing = appendBool(positions.isDefusing, state.isDefusing)
+				positions.isPlanting = appendBool(positions.isPlanting, state.isPlanting)
+				positions.isGrabbingHostage = appendBool(positions.isGrabbingHostage, state.isGrabbingHostage)
+				positions.activeWeaponName = append(positions.activeWeaponName, state.activeWeaponName)
+				positions.equipments = append(positions.equipments, state.equipments)
+				positions.grenades = append(positions.grenades, state.grenades)
+				positions.pistols = append(positions.pistols, state.pistols)
+				positions.smgs = append(positions.smgs, state.smgs)
+				positions.rifles = append(positions.rifles, state.rifles)
+				positions.heavy = append(positions.heavy, state.heavy)
+			}
+
+			return nil
+		})
+		if err != nil {
+			fail(err)
+			return
+		}
+		writeRoundRows()
+	}
+
+	// 1 row per player and round with the tick and position of each sample packed as big-endian binary.
+	var writePlayerPositionSamples = func() {
+		type playerRoundKey struct {
+			steamID     uint64
+			botName     string
+			roundNumber int
+		}
+		type playerRoundSamples struct {
+			steamID     uint64
+			roundNumber int
+			side        constants.Side
+			ticks       []byte
+			x           []byte
+			y           []byte
+			z           []byte
+		}
+		samplesPerPlayer := make(map[playerRoundKey]*playerRoundSamples)
+		var orderedSamples []*playerRoundSamples
+		for _, sample := range match.PlayerPositionSamples {
+			// BOTs SteamID is always 0, the name is used to differentiate them.
+			// It's not used for real players because they may change their name during a match.
+			botName := ""
+			if sample.SteamID64 == 0 {
+				botName = sample.Name
+			}
+			key := playerRoundKey{
+				steamID:     sample.SteamID64,
+				botName:     botName,
+				roundNumber: sample.RoundNumber,
+			}
+			samples, exists := samplesPerPlayer[key]
+			if !exists {
+				samples = &playerRoundSamples{
+					steamID:     sample.SteamID64,
+					roundNumber: sample.RoundNumber,
+					side:        sample.Side,
+				}
+				samplesPerPlayer[key] = samples
+				orderedSamples = append(orderedSamples, samples)
+			}
+
+			samples.ticks = appendInt32(samples.ticks, sample.Tick)
+			samples.x = appendFloat32(samples.x, float32(sample.X))
+			samples.y = appendFloat32(samples.y, float32(sample.Y))
+			samples.z = appendFloat32(samples.z, float32(sample.Z))
+		}
+
+		writer := csv.NewFileWriter(outputPath + "_player_position_samples.csv")
+		defer writer.Close()
+		for _, samples := range orderedSamples {
 			line := []string{
-				converters.IntToString(positions.roundNumber),
-				converters.Uint64ToString(positions.steamID),
-				positions.name,
-				toBytea(positions.ticks),
-				toBytea(positions.x),
-				toBytea(positions.y),
-				toBytea(positions.z),
-				toBytea(positions.yaw),
-				toBytea(positions.flashDurationRemaining),
-				toBytea(positions.isDucking),
-				toBytea(positions.isAirborne),
-				toBytea(positions.stateTicks),
-				toBytea(positions.isAlive),
-				toBytea(positions.side),
-				toBytea(positions.money),
-				toBytea(positions.health),
-				toBytea(positions.armor),
-				toBytea(positions.hasHelmet),
-				toBytea(positions.hasBomb),
-				toBytea(positions.hasDefuseKit),
-				toBytea(positions.isScoping),
-				toBytea(positions.isDefusing),
-				toBytea(positions.isPlanting),
-				toBytea(positions.isGrabbingHostage),
-				toTextArray(positions.activeWeaponName),
-				toTextArray(positions.equipments),
-				toTextArray(positions.grenades),
-				toTextArray(positions.pistols),
-				toTextArray(positions.smgs),
-				toTextArray(positions.rifles),
-				toTextArray(positions.heavy),
+				converters.IntToString(samples.roundNumber),
+				converters.Uint64ToString(samples.steamID),
+				converters.IntToString(int(samples.side)),
+				toBytea(samples.ticks),
+				toBytea(samples.x),
+				toBytea(samples.y),
+				toBytea(samples.z),
 				match.Checksum,
 			}
-			lines = append(lines, line)
+			writer.Write(line)
 		}
-
-		csv.WriteLinesIntoCsvFile(outputPath+"_positions.csv", lines)
 	}
 
 	var writeShots = func() {
 		lines := [][]string{}
 		for _, shot := range match.Shots {
 			line := []string{
-				converters.IntToString(shot.Frame),
 				converters.IntToString(shot.Tick),
 				converters.IntToString(shot.RoundNumber),
 				shot.WeaponName.String(),
@@ -485,6 +649,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				converters.Float64ToString(shot.PlayerVelocityY),
 				converters.Float64ToString(shot.PlayerVelocityZ),
 				converters.Float32ToString(shot.RecoilIndex),
+				converters.IntToString(int(shot.FireMode)),
 				converters.Float64ToString(shot.AimPunchAngleX),
 				converters.Float64ToString(shot.AimPunchAngleY),
 				converters.Float64ToString(shot.ViewPunchAngleX),
@@ -503,13 +668,9 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			line := []string{
 				converters.IntToString(round.Number),
 				converters.IntToString(round.StartTick),
-				converters.IntToString(round.StartFrame),
 				converters.IntToString(round.FreezeTimeEndTick),
-				converters.IntToString(round.FreezeTimeEndFrame),
 				converters.IntToString(round.EndTick),
-				converters.IntToString(round.EndFrame),
 				converters.IntToString(round.EndOfficiallyTick),
-				converters.IntToString(round.EndOfficiallyFrame),
 				round.TeamAName,
 				round.TeamBName,
 				converters.IntToString(round.TeamAScore),
@@ -561,7 +722,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, clutch := range match.Clutches {
 			line := []string{
-				converters.IntToString(clutch.Frame),
 				converters.IntToString(clutch.Tick),
 				converters.IntToString(clutch.RoundNumber),
 				converters.IntToString(clutch.OpponentCount),
@@ -583,7 +743,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, chickenDeath := range match.ChickenDeaths {
 			line := []string{
-				converters.IntToString(chickenDeath.Frame),
 				converters.IntToString(chickenDeath.Tick),
 				converters.IntToString(chickenDeath.RoundNumber),
 				converters.Uint64ToString(chickenDeath.KillerSteamID),
@@ -607,44 +766,62 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			positions   packedPositions
 		}
 
+		writer := csv.NewFileWriter(outputPath + "_chicken_positions.csv")
+		defer writer.Close()
+		// The rows are per chicken and round. A chunk holds a round, or a part of a long round, so the rows of a round
+		// are written once a position of the next round is reached, before the next chunk is read.
 		positionsPerChicken := make(map[chickenRoundKey]*chickenRoundPositions)
 		var orderedPositions []*chickenRoundPositions
-		for _, position := range match.ChickenPositions {
-			key := chickenRoundKey{
-				chickenID:   modelaccess.ChickenID(position),
-				roundNumber: position.RoundNumber,
+		currentRoundNumber := -1
+		var writeRoundRows = func() {
+			for _, chicken := range orderedPositions {
+				chicken.positions.finish()
+				line := []string{
+					converters.IntToString(chicken.roundNumber),
+					toBytea(chicken.positions.ticks),
+					toBytea(chicken.positions.x),
+					toBytea(chicken.positions.y),
+					toBytea(chicken.positions.z),
+					match.Checksum,
+				}
+				writer.Write(line)
 			}
-			chicken, exists := positionsPerChicken[key]
-			if !exists {
-				chicken = &chickenRoundPositions{roundNumber: position.RoundNumber}
-				positionsPerChicken[key] = chicken
-				orderedPositions = append(orderedPositions, chicken)
-			}
-			chicken.positions.add(position.Tick, position.X, position.Y, position.Z)
+			clear(positionsPerChicken)
+			clear(orderedPositions)
+			orderedPositions = orderedPositions[:0]
 		}
-
-		lines := [][]string{}
-		for _, chicken := range orderedPositions {
-			chicken.positions.finish()
-			line := []string{
-				converters.IntToString(chicken.roundNumber),
-				toBytea(chicken.positions.ticks),
-				toBytea(chicken.positions.x),
-				toBytea(chicken.positions.y),
-				toBytea(chicken.positions.z),
-				match.Checksum,
+		err := modelaccess.EachChickenPositions(match, func(chunk []*ChickenPosition) error {
+			for _, position := range chunk {
+				if position.RoundNumber != currentRoundNumber {
+					writeRoundRows()
+					currentRoundNumber = position.RoundNumber
+				}
+				key := chickenRoundKey{
+					chickenID:   modelaccess.ChickenID(position),
+					roundNumber: position.RoundNumber,
+				}
+				chicken, exists := positionsPerChicken[key]
+				if !exists {
+					chicken = &chickenRoundPositions{roundNumber: position.RoundNumber}
+					positionsPerChicken[key] = chicken
+					orderedPositions = append(orderedPositions, chicken)
+				}
+				chicken.positions.add(position.Tick, position.X, position.Y, position.Z)
 			}
-			lines = append(lines, line)
-		}
 
-		csv.WriteLinesIntoCsvFile(outputPath+"_chicken_positions.csv", lines)
+			return nil
+		})
+		if err != nil {
+			fail(err)
+			return
+		}
+		writeRoundRows()
 	}
 
 	var writeDamages = func() {
 		lines := [][]string{}
 		for _, damage := range match.Damages {
 			line := []string{
-				converters.IntToString(damage.Frame),
 				converters.IntToString(damage.Tick),
 				converters.IntToString(damage.RoundNumber),
 				converters.IntToString(damage.HealthDamage),
@@ -665,6 +842,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				string(damage.WeaponType),
 				converters.HitgroupToString(damage.HitGroup),
 				damage.WeaponUniqueID,
+				converters.IntToString(damage.TimeToDamage),
 				match.Checksum,
 			}
 			lines = append(lines, line)
@@ -677,7 +855,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, kill := range match.Kills {
 			line := []string{
-				converters.IntToString(kill.Frame),
 				converters.IntToString(kill.Tick),
 				converters.IntToString(kill.RoundNumber),
 				kill.KillerName,
@@ -719,6 +896,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				converters.BoolToString(kill.IsThroughSmoke),
 				converters.BoolToString(kill.IsNoScope),
 				converters.Float32ToString(kill.Distance),
+				converters.IntToString(kill.TimeToKill),
 				match.Checksum,
 			}
 			lines = append(lines, line)
@@ -731,7 +909,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, bombPlanted := range match.BombsPlanted {
 			line := []string{
-				converters.IntToString(bombPlanted.Frame),
 				converters.IntToString(bombPlanted.Tick),
 				converters.IntToString(bombPlanted.RoundNumber),
 				bombPlanted.Site,
@@ -753,7 +930,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, bombDefuseStart := range match.BombsDefuseStart {
 			line := []string{
-				converters.IntToString(bombDefuseStart.Frame),
 				converters.IntToString(bombDefuseStart.Tick),
 				converters.IntToString(bombDefuseStart.RoundNumber),
 				converters.Uint64ToString(bombDefuseStart.PlanterSteamID64),
@@ -774,7 +950,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, bombDefused := range match.BombsDefused {
 			line := []string{
-				converters.IntToString(bombDefused.Frame),
 				converters.IntToString(bombDefused.Tick),
 				converters.IntToString(bombDefused.RoundNumber),
 				bombDefused.Site,
@@ -798,7 +973,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, bombExploded := range match.BombsExploded {
 			line := []string{
-				converters.IntToString(bombExploded.Frame),
 				converters.IntToString(bombExploded.Tick),
 				converters.IntToString(bombExploded.RoundNumber),
 				bombExploded.Site,
@@ -820,7 +994,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, bombPlantStart := range match.BombsPlantStart {
 			line := []string{
-				converters.IntToString(bombPlantStart.Frame),
 				converters.IntToString(bombPlantStart.Tick),
 				converters.IntToString(bombPlantStart.RoundNumber),
 				bombPlantStart.Site,
@@ -842,7 +1015,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, playerFlashed := range match.PlayersFlashed {
 			line := []string{
-				converters.IntToString(playerFlashed.Frame),
 				converters.IntToString(playerFlashed.Tick),
 				converters.IntToString(playerFlashed.RoundNumber),
 				converters.Float32ToString(playerFlashed.Duration),
@@ -854,6 +1026,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				playerFlashed.FlasherName,
 				converters.TeamToString(playerFlashed.FlasherSide),
 				converters.BoolToString(playerFlashed.IsFlasherControllingBot),
+				converters.BoolToString(playerFlashed.IsFlashedFacingFlashbang),
 				match.Checksum,
 			}
 			lines = append(lines, line)
@@ -866,7 +1039,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, playerBuy := range match.PlayersBuy {
 			line := []string{
-				converters.IntToString(playerBuy.Frame),
 				converters.IntToString(playerBuy.Tick),
 				converters.IntToString(playerBuy.RoundNumber),
 				converters.Uint64ToString(playerBuy.PlayerSteamID64),
@@ -894,17 +1066,28 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 
 		positionsPerProjectile := make(map[string]*projectilePositions)
 		var orderedPositions []*projectilePositions
-		for _, position := range match.GrenadePositions {
-			projectile, exists := positionsPerProjectile[position.ProjectileID]
-			if !exists {
-				projectile = &projectilePositions{first: position}
-				positionsPerProjectile[position.ProjectileID] = projectile
-				orderedPositions = append(orderedPositions, projectile)
+		// The rows are per projectile and a projectile thrown at the end of a round may still fly during the next
+		// one (so in the next chunk), the rows are written once all the chunks are processed.
+		err := modelaccess.EachGrenadePositions(match, func(chunk []*GrenadePosition) error {
+			for _, position := range chunk {
+				projectile, exists := positionsPerProjectile[position.ProjectileID]
+				if !exists {
+					projectile = &projectilePositions{first: position}
+					positionsPerProjectile[position.ProjectileID] = projectile
+					orderedPositions = append(orderedPositions, projectile)
+				}
+				projectile.positions.add(position.Tick, position.X, position.Y, position.Z)
 			}
-			projectile.positions.add(position.Tick, position.X, position.Y, position.Z)
+
+			return nil
+		})
+		if err != nil {
+			fail(err)
+			return
 		}
 
-		lines := [][]string{}
+		writer := csv.NewFileWriter(outputPath + "_grenade_positions.csv")
+		defer writer.Close()
 		for _, projectile := range orderedPositions {
 			projectile.positions.finish()
 			first := projectile.first
@@ -928,17 +1111,14 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				toBytea(projectile.positions.z),
 				match.Checksum,
 			}
-			lines = append(lines, line)
+			writer.Write(line)
 		}
-
-		csv.WriteLinesIntoCsvFile(outputPath+"_grenade_positions.csv", lines)
 	}
 
 	var writeGrenadeBounces = func() {
 		lines := [][]string{}
 		for _, position := range match.GrenadeBounces {
 			line := []string{
-				converters.IntToString(position.Frame),
 				converters.IntToString(position.Tick),
 				converters.IntToString(position.RoundNumber),
 				position.GrenadeID,
@@ -968,7 +1148,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.GrenadeProjectilesDestroy {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				event.GrenadeID,
@@ -998,7 +1177,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.SmokesStart {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				event.GrenadeID,
@@ -1027,7 +1205,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.HeGrenadesExplode {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				event.GrenadeID,
@@ -1056,7 +1233,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.FlashbangsExplode {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				event.GrenadeID,
@@ -1085,7 +1261,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.DecoysStart {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				event.GrenadeID,
@@ -1141,30 +1316,41 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 
 		hullsPerInferno := make(map[string]*infernoHulls)
 		var orderedHulls []*infernoHulls
-		for _, position := range match.InfernoPositions {
-			inferno, exists := hullsPerInferno[position.UniqueID]
-			if !exists {
-				inferno = &infernoHulls{first: position}
-				hullsPerInferno[position.UniqueID] = inferno
-				orderedHulls = append(orderedHulls, inferno)
-				writeHull(inferno, position.Tick, position.ConvexHull2D)
-				inferno.isLastWritten = true
-			} else {
-				// Positions are sorted by frame and there may be multiple frames per tick.
-				if position.Tick == inferno.lastTick {
-					continue
-				}
-				hasChanged := !slices.Equal(position.ConvexHull2D, inferno.lastHull)
-				if hasChanged {
+		// The rows are per inferno and an inferno may still burn when the next round starts (so in the next chunk),
+		// the rows are written once all the chunks are processed.
+		err := modelaccess.EachInfernoPositions(match, func(chunk []*InfernoPosition) error {
+			for _, position := range chunk {
+				inferno, exists := hullsPerInferno[position.UniqueID]
+				if !exists {
+					inferno = &infernoHulls{first: position}
+					hullsPerInferno[position.UniqueID] = inferno
+					orderedHulls = append(orderedHulls, inferno)
 					writeHull(inferno, position.Tick, position.ConvexHull2D)
+					inferno.isLastWritten = true
+				} else {
+					// Positions are sorted by frame and there may be multiple frames per tick.
+					if position.Tick == inferno.lastTick {
+						continue
+					}
+					hasChanged := !slices.Equal(position.ConvexHull2D, inferno.lastHull)
+					if hasChanged {
+						writeHull(inferno, position.Tick, position.ConvexHull2D)
+					}
+					inferno.isLastWritten = hasChanged
 				}
-				inferno.isLastWritten = hasChanged
+				inferno.lastTick = position.Tick
+				inferno.lastHull = position.ConvexHull2D
 			}
-			inferno.lastTick = position.Tick
-			inferno.lastHull = position.ConvexHull2D
+
+			return nil
+		})
+		if err != nil {
+			fail(err)
+			return
 		}
 
-		lines := [][]string{}
+		writer := csv.NewFileWriter(outputPath + "_inferno_positions.csv")
+		defer writer.Close()
 		for _, inferno := range orderedHulls {
 			if !inferno.isLastWritten {
 				writeHull(inferno, inferno.lastTick, inferno.lastHull)
@@ -1182,17 +1368,14 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 				toTextArray(inferno.hulls),
 				match.Checksum,
 			}
-			lines = append(lines, line)
+			writer.Write(line)
 		}
-
-		csv.WriteLinesIntoCsvFile(outputPath+"_inferno_positions.csv", lines)
 	}
 
 	var writeChatMessages = func() {
 		lines := [][]string{}
 		for _, chatMessage := range match.ChatMessages {
 			line := []string{
-				converters.IntToString(chatMessage.Frame),
 				converters.IntToString(chatMessage.Tick),
 				converters.IntToString(chatMessage.RoundNumber),
 				converters.Uint64ToString(chatMessage.SenderSteamID64),
@@ -1225,58 +1408,74 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			lastState   constants.HostageState
 		}
 
+		writer := csv.NewFileWriter(outputPath + "_hostage_positions.csv")
+		defer writer.Close()
+		// The rows are per hostage and round. A chunk holds a round, or a part of a long round, so the rows of a round
+		// are written once a position of the next round is reached, before the next chunk is read.
 		positionsPerHostage := make(map[hostageRoundKey]*hostageRoundPositions)
 		var orderedPositions []*hostageRoundPositions
-		for _, position := range match.HostagePositions {
-			entityID, serialNum := modelaccess.HostageEntity(position)
-			key := hostageRoundKey{
-				entityID:    entityID,
-				serialNum:   serialNum,
-				roundNumber: position.RoundNumber,
+		currentRoundNumber := -1
+		var writeRoundRows = func() {
+			for _, hostage := range orderedPositions {
+				hostage.positions.finish()
+				line := []string{
+					converters.IntToString(hostage.roundNumber),
+					toBytea(hostage.positions.ticks),
+					toBytea(hostage.positions.x),
+					toBytea(hostage.positions.y),
+					toBytea(hostage.positions.z),
+					toBytea(hostage.stateTicks),
+					toBytea(hostage.states),
+					match.Checksum,
+				}
+				writer.Write(line)
 			}
-			hostage, exists := positionsPerHostage[key]
-			if !exists {
-				hostage = &hostageRoundPositions{roundNumber: position.RoundNumber}
-				positionsPerHostage[key] = hostage
-				orderedPositions = append(orderedPositions, hostage)
-			}
-			hostage.positions.add(position.Tick, position.X, position.Y, position.Z)
-			// Like positions, only the first frame of a tick is used.
-			if exists && position.Tick == hostage.lastTick {
-				continue
-			}
-			hostage.lastTick = position.Tick
-			if !exists || position.State != hostage.lastState {
-				hostage.stateTicks = appendInt32(hostage.stateTicks, position.Tick)
-				hostage.states = appendInt32(hostage.states, int(position.State))
-				hostage.lastState = position.State
-			}
+			clear(positionsPerHostage)
+			clear(orderedPositions)
+			orderedPositions = orderedPositions[:0]
 		}
-
-		lines := [][]string{}
-		for _, hostage := range orderedPositions {
-			hostage.positions.finish()
-			line := []string{
-				converters.IntToString(hostage.roundNumber),
-				toBytea(hostage.positions.ticks),
-				toBytea(hostage.positions.x),
-				toBytea(hostage.positions.y),
-				toBytea(hostage.positions.z),
-				toBytea(hostage.stateTicks),
-				toBytea(hostage.states),
-				match.Checksum,
+		err := modelaccess.EachHostagePositions(match, func(chunk []*HostagePosition) error {
+			for _, position := range chunk {
+				if position.RoundNumber != currentRoundNumber {
+					writeRoundRows()
+					currentRoundNumber = position.RoundNumber
+				}
+				entityID, serialNum := modelaccess.HostageEntity(position)
+				key := hostageRoundKey{
+					entityID:    entityID,
+					serialNum:   serialNum,
+					roundNumber: position.RoundNumber,
+				}
+				hostage, exists := positionsPerHostage[key]
+				if !exists {
+					hostage = &hostageRoundPositions{roundNumber: position.RoundNumber}
+					positionsPerHostage[key] = hostage
+					orderedPositions = append(orderedPositions, hostage)
+				}
+				hostage.positions.add(position.Tick, position.X, position.Y, position.Z)
+				// Like positions, only the first frame of a tick is used.
+				if exists && position.Tick == hostage.lastTick {
+					continue
+				}
+				hostage.lastTick = position.Tick
+				if !exists || position.State != hostage.lastState {
+					hostage.stateTicks = appendInt32(hostage.stateTicks, position.Tick)
+					hostage.states = appendInt32(hostage.states, int(position.State))
+					hostage.lastState = position.State
+				}
 			}
-			lines = append(lines, line)
-		}
 
-		csv.WriteLinesIntoCsvFile(outputPath+"_hostage_positions.csv", lines)
+			return nil
+		})
+		if err != nil {
+			fail(err)
+		}
 	}
 
 	var writeHostagePickUpStart = func() {
 		lines := [][]string{}
 		for _, event := range match.HostagePickUpStart {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				converters.Uint64ToString(event.PlayerSteamID64),
@@ -1297,7 +1496,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.HostagePickedUp {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				converters.Uint64ToString(event.PlayerSteamID64),
@@ -1318,7 +1516,6 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		lines := [][]string{}
 		for _, event := range match.HostageRescued {
 			line := []string{
-				converters.IntToString(event.Frame),
 				converters.IntToString(event.Tick),
 				converters.IntToString(event.RoundNumber),
 				converters.Uint64ToString(event.PlayerSteamID64),
@@ -1341,6 +1538,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		writeTeams,
 		writePlayers,
 		writePlayerPositions,
+		writePlayerPositionSamples,
 		writeShots,
 		writeRounds,
 		writeRoundEconomies,
@@ -1383,5 +1581,5 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 
 	wg.Wait()
 
-	return nil
+	return exportErr
 }

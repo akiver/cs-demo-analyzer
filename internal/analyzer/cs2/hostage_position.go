@@ -7,10 +7,7 @@ import (
 )
 
 func newHostagePositionFromHostage(analyzer *Analyzer, hostage *common.Hostage) *HostagePosition {
-	parser := analyzer.parser
-
 	position := &HostagePosition{
-		Frame:       parser.CurrentFrame(),
 		Tick:        analyzer.currentTick(),
 		RoundNumber: analyzer.currentRound.Number,
 		X:           hostage.Position().X,

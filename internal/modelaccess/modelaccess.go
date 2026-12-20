@@ -73,3 +73,52 @@ func HostageEntity(position *model.HostagePosition) (entityID int, serialNum int
 func SetHostageEntity(position *model.HostagePosition, entityID int, serialNum int) {
 	hooks.SetHostageEntity.(func(*model.HostagePosition, int, int))(position, entityID, serialNum)
 }
+
+// SetIsUtilityDamage sets whether the damage counts as utility damage, used for the players' computed values.
+func SetIsUtilityDamage(damage *model.Damage, isUtilityDamage bool) {
+	hooks.SetIsUtilityDamage.(func(*model.Damage, bool))(damage, isUtilityDamage)
+}
+
+// SpoolPositions stores the positions of the rounds that are over in a temporary file instead of keeping them in
+// memory, the match must be closed with ClosePositionsSpool once exported.
+func SpoolPositions(match *model.Match) error {
+	return hooks.SpoolPositions.(func(*model.Match) error)(match)
+}
+
+// SpillPositions moves the positions in memory to the spool as the positions of the round, when they are spooled.
+func SpillPositions(match *model.Match, roundNumber int) {
+	hooks.SpillPositions.(func(*model.Match, int))(match, roundNumber)
+}
+
+// PositionsSpoolError returns the first error that occurred while spooling positions.
+func PositionsSpoolError(match *model.Match) error {
+	return hooks.PositionsSpoolError.(func(*model.Match) error)(match)
+}
+
+// ClosePositionsSpool deletes the temporary file of the positions spooled during the analysis, if any.
+func ClosePositionsSpool(match *model.Match) error {
+	return hooks.ClosePositionsSpool.(func(*model.Match) error)(match)
+}
+
+// The Each*Positions functions call fn with the positions of the match in frame order, a chunk at a time, including the
+// spooled ones which aren't in the match's slices.
+
+func EachPlayerPositions(match *model.Match, fn func(positions []*model.PlayerPosition) error) error {
+	return hooks.EachPlayerPositions.(func(*model.Match, func([]*model.PlayerPosition) error) error)(match, fn)
+}
+
+func EachGrenadePositions(match *model.Match, fn func(positions []*model.GrenadePosition) error) error {
+	return hooks.EachGrenadePositions.(func(*model.Match, func([]*model.GrenadePosition) error) error)(match, fn)
+}
+
+func EachInfernoPositions(match *model.Match, fn func(positions []*model.InfernoPosition) error) error {
+	return hooks.EachInfernoPositions.(func(*model.Match, func([]*model.InfernoPosition) error) error)(match, fn)
+}
+
+func EachChickenPositions(match *model.Match, fn func(positions []*model.ChickenPosition) error) error {
+	return hooks.EachChickenPositions.(func(*model.Match, func([]*model.ChickenPosition) error) error)(match, fn)
+}
+
+func EachHostagePositions(match *model.Match, fn func(positions []*model.HostagePosition) error) error {
+	return hooks.EachHostagePositions.(func(*model.Match, func([]*model.HostagePosition) error) error)(match, fn)
+}

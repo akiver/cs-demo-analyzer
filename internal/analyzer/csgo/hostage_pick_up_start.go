@@ -5,10 +5,8 @@ import (
 )
 
 func newHostagePickupStart(analyzer *Analyzer, player *common.Player, hostage *common.Hostage) *HostagePickUpStart {
-	parser := analyzer.parser
 
 	return &HostagePickUpStart{
-		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
 		PlayerSteamID64:        player.SteamID64,

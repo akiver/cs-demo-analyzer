@@ -20,7 +20,8 @@ type Match struct {
 	Source                    constants.DemoSource        `json:"source"`
 	Type                      constants.DemoType          `json:"type"`
 	MapName                   string                      `json:"mapName"`
-	ShareCode                 string                      `json:"shareCode"` // Valve demos only, the .info file must be next to the .dem file to be able to generate it
+	MapGeometryChecksum       string                      `json:"mapGeometryChecksum"` // SHA-256 of the map geometry file used to compute the time to damage/kill, empty when not available
+	ShareCode                 string                      `json:"shareCode"`           // Valve demos only, the .info file must be next to the .dem file to be able to generate it
 	TickCount                 int                         `json:"tickCount"`
 	TickRate                  float64                     `json:"tickrate"`
 	FrameRate                 float64                     `json:"framerate"`
@@ -67,12 +68,15 @@ type Match struct {
 	ChickenDeaths             []*ChickenDeath             `json:"chickenDeaths"`
 	Damages                   []*Damage                   `json:"damages"`
 	PlayerPositions           []*PlayerPosition           `json:"playerPositions"`
+	PlayerPositionSamples     []*PlayerPositionSample     `json:"playerPositionSamples"`
 	PlayersBuy                []*PlayerBuy                `json:"playersBuy"`
 	PlayerEconomies           []*PlayerEconomy            `json:"playerEconomies"`
 	ChatMessages              []*ChatMessage              `json:"chatMessages"`
 	Coaches                   []*Coach                    `json:"coaches"`
 	scoreTeamA                *int
 	scoreTeamB                *int
+	// Positions of the rounds that are over when they are spooled to disk during the analysis, nil otherwise.
+	positionsSpool *positionsSpool
 }
 
 type MatchAlias Match
@@ -189,8 +193,8 @@ func (match *Match) computeResultStats() {
 	// Listening on CCSTeam.m_scoreTotal or the event ScoreUpdated is not reliable with non Valve demos.
 	isFirstHalf := true
 	for roundIndex, round := range match.Rounds {
-		if match.FrameRate > 0 {
-			round.Duration = int64(((float64(round.EndFrame) - float64(round.StartFrame)) / match.FrameRate) * 1000)
+		if match.TickRate > 0 {
+			round.Duration = int64(((float64(round.EndTick) - float64(round.StartTick)) / match.TickRate) * 1000)
 		}
 
 		if round.WinnerSide == round.TeamASide {
@@ -263,6 +267,9 @@ func (match *Match) initTeams() {
 }
 
 func (match *Match) reset() {
+	if match.positionsSpool != nil {
+		match.positionsSpool.reset()
+	}
 	match.PlayersBySteamID = make(map[uint64]*Player)
 	match.Coaches = []*Coach{}
 	match.Rounds = []*Round{}
@@ -278,6 +285,7 @@ func (match *Match) reset() {
 	match.PlayersFlashed = []*PlayerFlashed{}
 	match.PlayersBuy = []*PlayerBuy{}
 	match.PlayerPositions = []*PlayerPosition{}
+	match.PlayerPositionSamples = []*PlayerPositionSample{}
 	match.GrenadePositions = []*GrenadePosition{}
 	match.GrenadeBounces = []*GrenadeBounce{}
 	match.InfernoPositions = []*InfernoPosition{}
@@ -297,6 +305,9 @@ func (match *Match) reset() {
 }
 
 func (match *Match) resetRound(roundNumber int) {
+	if match.positionsSpool != nil {
+		match.positionsSpool.deleteRound(roundNumber)
+	}
 	match.BombsPlantStart = slice.Filter(match.BombsPlantStart, func(event *BombPlantStart, index int) bool {
 		return event.RoundNumber != roundNumber
 	})
@@ -365,6 +376,9 @@ func (match *Match) resetRound(roundNumber int) {
 	})
 	match.PlayerPositions = slice.Filter(match.PlayerPositions, func(position *PlayerPosition, index int) bool {
 		return position.RoundNumber != roundNumber
+	})
+	match.PlayerPositionSamples = slice.Filter(match.PlayerPositionSamples, func(sample *PlayerPositionSample, index int) bool {
+		return sample.RoundNumber != roundNumber
 	})
 	match.PlayersBuy = slice.Filter(match.PlayersBuy, func(event *PlayerBuy, index int) bool {
 		return event.RoundNumber != roundNumber

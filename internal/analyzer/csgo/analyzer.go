@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"io"
+	"math"
+	"os"
 	"slices"
 	"strconv"
 
@@ -61,16 +63,19 @@ type Analyzer struct {
 	// Because several hostages can be untied at the same time, we keep track of players that started untying hostages
 	// to detect which player is untying an hostage in case of consecutive events.
 	playersUntyingAnHostage map[uint64]int
-	chickenEntities         []*chickenEntity
+	// Used to differentiate HE grenade explosion damage from the damage of the grenade hitting a player before it
+	// explodes (-1HP), both are reported with the same weapon.
+	lastHeGrenadeExplosionTickByPlayer map[*common.Player]int
+	chickenEntities                    []*chickenEntity
 	// Used to give a unique ID to each chicken, entity IDs are re-used once an entity is destroyed.
 	chickenCount int
 	// Cached 2D convex hull of each burning inferno's active fires, only used when positions are included.
 	infernoHulls map[common.UniqueID]*infernoHull
-	// Weapon lists of the last position created for each player, shared with the next positions while the
-	// inventory doesn't change, see internWeapons(). Only used when positions are included.
-	playerWeapons map[*common.Player]*playerWeapons
+	// Weapons of the last position created for each player, shared with the next positions while the
+	// inventory doesn't change, see internPlayerWeapons(). Only used when positions are included.
+	playerWeapons map[*common.Player]*PlayerWeapons
 	// Scratch lists newPlayerPosition() builds the current inventory into before comparing it with playerWeapons.
-	playerWeaponsScratch playerWeapons
+	playerWeaponsScratch PlayerWeapons
 	// Scratch slice for sortedEntityIDs(), re-used across frames.
 	entityIDsScratch []int
 	// Used to detect weapons bought by players during buy time.
@@ -78,8 +83,16 @@ type Analyzer struct {
 	// Since it's possible to buy and drop a weapon to a teammate and so trigger a new "item_pickup" event, it would result in a wrong weapon buy detection.
 	// To prevent it, this slice contains all unique weapons ids that players had at the beginning of the current round and it's updated when a player buy a weapon.
 	weaponsBoughtUniqueIDs []string
+	// Players' flashbang count and money at the previous frame during buy time, see detectFlashbangBuys.
+	playersFlashbangs map[uint64]playerFlashbangs
 	// The last weapon inspection of each player, see isInspectingWeapon().
 	weaponInspections map[*Player]*weaponInspectionData
+	// Second of the round of the last position samples, see samplePlayerPositions().
+	lastPositionSampleSecond positionSampleSecond
+	// Rounded tick rate used to split rounds into seconds, updated when the tick rate is available.
+	ticksPerSecond int
+	// Entities whose position has been captured during the current tick, see tickPositions.
+	tickPositions tickPositions
 }
 
 // sortedEntityIDs returns the keys of a map of entities by entity ID in ascending order, to range over the map in a
@@ -95,9 +108,20 @@ func sortedEntityIDs[T any](scratch []int, entities map[int]T) []int {
 	return ids
 }
 
+// ticksPerSecondFromTickRate returns the number of ticks in a second, 64 when the tick rate is unknown.
+func ticksPerSecondFromTickRate(tickRate float64) int {
+	ticksPerSecond := int(math.Round(tickRate))
+	if ticksPerSecond <= 0 {
+		return 64
+	}
+
+	return ticksPerSecond
+}
+
 // Analyze analyzes a CS:GO demo with demoinfocs-golang v4.
 // file is the demo's content, demo what is known about it before parsing (see internal/demo).
-func Analyze(file io.Reader, demo *d.Demo, source constants.DemoSource, includePositions bool) (*Match, error) {
+// When options.SpoolPositions is set, the returned match must be closed with modelaccess.ClosePositionsSpool().
+func Analyze(file io.Reader, demo *d.Demo, options shared.AnalyzeOptions) (*Match, error) {
 	parserConfig := dem.DefaultParserConfig
 	parserConfig.NetMessageDecryptionKey = demo.NetMessageDecryptionPublicKey
 	parserConfig.DisableMimicSource1Events = demo.Type == constants.DemoTypePOV
@@ -115,41 +139,43 @@ func Analyze(file io.Reader, demo *d.Demo, source constants.DemoSource, includeP
 		return nil, errors.New("cs2 pov demos are not supported (CS2POVDemosNotSupported)")
 	}
 
-	match := shared.NewMatch(source, demo)
+	match := shared.NewMatch(options.Source, demo)
 
 	analyzer := &Analyzer{
-		parser:                    parser,
-		match:                     &match,
-		isSource2:                 demo.IsSource2(),
-		isFirstRoundOfHalf:        true,
-		isRoundEndDetected:        false,
-		buyTimeSeconds:            20, // Default mp_buytime value is 20
-		lastFreezeTimeEndTick:     -1,
-		bombPlantPosition:         r3.Vector{},
-		infernoHulls:              map[common.UniqueID]*infernoHull{},
-		playerWeapons:             map[*common.Player]*playerWeapons{},
-		lastGrenadeThrownByPlayer: make(map[uint64]*Shot),
-		weaponInspections:         make(map[*Player]*weaponInspectionData),
-		playersUntyingAnHostage:   make(map[uint64]int),
-		postProcess:               defaultPostProcess,
+		parser:                             parser,
+		match:                              &match,
+		isSource2:                          demo.IsSource2(),
+		isFirstRoundOfHalf:                 true,
+		isRoundEndDetected:                 false,
+		buyTimeSeconds:                     20, // Default mp_buytime value is 20
+		lastFreezeTimeEndTick:              -1,
+		bombPlantPosition:                  r3.Vector{},
+		infernoHulls:                       map[common.UniqueID]*infernoHull{},
+		playerWeapons:                      map[*common.Player]*PlayerWeapons{},
+		lastPositionSampleSecond:           noPositionSampleSecond,
+		ticksPerSecond:                     ticksPerSecondFromTickRate(match.TickRate),
+		lastGrenadeThrownByPlayer:          make(map[uint64]*Shot),
+		playersUntyingAnHostage:            make(map[uint64]int),
+		lastHeGrenadeExplosionTickByPlayer: make(map[*common.Player]int),
+		weaponInspections:                  make(map[*Player]*weaponInspectionData),
+		postProcess:                        defaultPostProcess,
 	}
 
 	analyzer.currentRound = &Round{
-		Number:             1,
-		StartTick:          1,
-		StartFrame:         1,
-		FreezeTimeEndFrame: -1,
-		FreezeTimeEndTick:  -1,
-		TeamAName:          match.TeamA.Name,
-		TeamBName:          match.TeamB.Name,
-		TeamASide:          *match.TeamA.CurrentSide,
-		TeamBSide:          *match.TeamB.CurrentSide,
+		Number:            1,
+		StartTick:         1,
+		FreezeTimeEndTick: -1,
+		TeamAName:         match.TeamA.Name,
+		TeamBName:         match.TeamB.Name,
+		TeamASide:         *match.TeamA.CurrentSide,
+		TeamBSide:         *match.TeamB.CurrentSide,
 	}
+
 	modelaccess.SetRoundMatch(analyzer.currentRound, analyzer.match)
 
-	analyzer.registerCommonHandlers(includePositions)
+	analyzer.registerCommonHandlers(options.IncludePositions)
 
-	switch source {
+	switch options.Source {
 	case constants.DemoSourceFaceIt:
 		createFaceItAnalyzer(analyzer)
 	case constants.DemoSourceESEA:
@@ -175,6 +201,8 @@ func Analyze(file io.Reader, demo *d.Demo, source constants.DemoSource, includeP
 	case constants.DemoSourceGamersclub:
 		// Looks like they use an eBot fork but rounds are not detected properly.
 		return nil, errors.New("gamersclub demos are not supported (GamersClubNotSupported)")
+	case constants.DemoSourceXplay:
+		createXplayAnalyzer(analyzer)
 	case constants.DemoSourceMatchZy:
 		createMatchZyAnalyzer(analyzer)
 	case constants.DemoSourcePopFlash:
@@ -193,11 +221,19 @@ func Analyze(file io.Reader, demo *d.Demo, source constants.DemoSource, includeP
 		return nil, errors.New("unknown demo source, please specify the source with the -source flag (UnknownSource)")
 	}
 
+	if options.SpoolPositions && options.IncludePositions {
+		if err := modelaccess.SpoolPositions(&match); err != nil {
+			// Fall back to keeping all the positions in memory
+			fmt.Fprintf(os.Stderr, "%v, positions will be kept in memory\n", err)
+		}
+	}
+
 	err = parser.ParseToEnd()
 	// Do not stop if the demo is corrupted, usually the error occurs at the end of the parsing.
 	// Depending on how far we were able to parse the demo we may still have data.
 	isCorruptedDemo := errors.Is(err, dem.ErrUnexpectedEndOfDemo)
 	if err != nil && !isCorruptedDemo {
+		modelaccess.ClosePositionsSpool(&match)
 		return nil, err
 	}
 
@@ -222,6 +258,11 @@ func Analyze(file io.Reader, demo *d.Demo, source constants.DemoSource, includeP
 	}
 
 	analyzer.postProcess(analyzer)
+	analyzer.spillPositions()
+	if err := modelaccess.PositionsSpoolError(&match); err != nil {
+		modelaccess.ClosePositionsSpool(&match)
+		return nil, err
+	}
 	modelaccess.DeleteIncompleteRounds(&match)
 	modelaccess.ComputeResultStats(&match)
 
@@ -238,10 +279,12 @@ func (analyzer *Analyzer) reset() {
 	analyzer.lastFreezeTimeEndTick = -1
 	analyzer.lastGrenadeThrownByPlayer = make(map[uint64]*Shot)
 	analyzer.playersUntyingAnHostage = make(map[uint64]int)
+	analyzer.lastPositionSampleSecond = noPositionSampleSecond
 	analyzer.chickenEntities = nil
 	analyzer.clutch1 = nil
 	analyzer.clutch2 = nil
 	modelaccess.ResetMatch(analyzer.match)
+	analyzer.tickPositions.reset()
 	analyzer.weaponInspections = make(map[*Player]*weaponInspectionData)
 	analyzer.updateTeamNames()
 	for _, player := range analyzer.match.PlayersBySteamID {
@@ -249,24 +292,29 @@ func (analyzer *Analyzer) reset() {
 	}
 
 	analyzer.weaponsBoughtUniqueIDs = nil
+	analyzer.playersFlashbangs = nil
 	analyzer.currentRound = &Round{
-		Number:             1,
-		StartTick:          1,
-		StartFrame:         1,
-		FreezeTimeEndFrame: -1,
-		FreezeTimeEndTick:  -1,
-		TeamASide:          *analyzer.match.TeamA.CurrentSide,
-		TeamBSide:          *analyzer.match.TeamB.CurrentSide,
-		TeamAName:          analyzer.match.TeamA.Name,
-		TeamBName:          analyzer.match.TeamB.Name,
+		Number:            1,
+		StartTick:         1,
+		FreezeTimeEndTick: -1,
+		TeamASide:         *analyzer.match.TeamA.CurrentSide,
+		TeamBSide:         *analyzer.match.TeamB.CurrentSide,
+		TeamAName:         analyzer.match.TeamA.Name,
+		TeamBName:         analyzer.match.TeamB.Name,
 	}
 	modelaccess.SetRoundMatch(analyzer.currentRound, analyzer.match)
 	analyzer.createPlayersEconomies()
 }
 
 func (analyzer *Analyzer) resetCurrentRound() {
-	modelaccess.ResetRound(analyzer.match, analyzer.currentRound.Number)
+	analyzer.resetRound(analyzer.currentRound.Number)
 	analyzer.createPlayersEconomies()
+}
+
+// resetRound deletes the data of the round from the match.
+func (analyzer *Analyzer) resetRound(roundNumber int) {
+	modelaccess.ResetRound(analyzer.match, roundNumber)
+	analyzer.tickPositions.reset()
 }
 
 // entityIntProperty returns the int value of the entity property with the given name.
@@ -340,11 +388,44 @@ func (analyzer *Analyzer) registerUnknownPlayers() {
 	}
 }
 
+// teamNameFromState returns the name of the team currently playing the given side.
+//
+// Since clan tags have been re-introduced in CS2, the real team name is carried by the players' clan tag (m_szClan)
+// rather than by the team entity's clan name (m_szClanTeamname).
+// The clan tag shared by more than half of the team's players is used so a single player with a personal clan tag
+// doesn't rename the whole team.
+// When no such clan tag exists (older CS2 demos, players without clan tag), it falls back to the team entity's clan name.
+func (analyzer *Analyzer) teamNameFromState(team *common.TeamState) string {
+	if !analyzer.isSource2 {
+		return team.ClanName()
+	}
+
+	members := team.Members()
+	countPerClanTag := make(map[string]int)
+	mostSharedClanTag := ""
+	for _, member := range members {
+		clanTag := member.ClanTag()
+		if clanTag == "" {
+			continue
+		}
+		countPerClanTag[clanTag]++
+		if countPerClanTag[clanTag] > countPerClanTag[mostSharedClanTag] {
+			mostSharedClanTag = clanTag
+		}
+	}
+
+	if mostSharedClanTag != "" && countPerClanTag[mostSharedClanTag]*2 > len(members) {
+		return mostSharedClanTag
+	}
+
+	return team.ClanName()
+}
+
 func (analyzer *Analyzer) updateTeamNames() {
 	gameState := analyzer.parser.GameState()
 	match := analyzer.match
-	teamNameA := strings.ReplaceUTF8ByteSequences(gameState.Team(common.Team(*match.TeamA.CurrentSide)).ClanName())
-	teamNameB := strings.ReplaceUTF8ByteSequences(gameState.Team(common.Team(*match.TeamB.CurrentSide)).ClanName())
+	teamNameA := strings.ReplaceUTF8ByteSequences(analyzer.teamNameFromState(gameState.Team(common.Team(*match.TeamA.CurrentSide))))
+	teamNameB := strings.ReplaceUTF8ByteSequences(analyzer.teamNameFromState(gameState.Team(common.Team(*match.TeamB.CurrentSide))))
 	if teamNameA == teamNameB {
 		return
 	}
@@ -399,13 +480,11 @@ func (analyzer *Analyzer) updatePlayersCurrentTeam() {
 }
 
 func (analyzer *Analyzer) processMatchStart() {
-	parser := analyzer.parser
 	match := analyzer.match
-	modelaccess.ResetRound(match, 1)
+	analyzer.resetRound(1)
 	analyzer.updatePlayersCurrentTeam()
 
 	currentRound := analyzer.currentRound
-	currentRound.StartFrame = parser.CurrentFrame()
 	currentRound.StartTick = analyzer.currentTick()
 	currentRound.TeamASide = *match.TeamA.CurrentSide
 	currentRound.TeamBSide = *match.TeamB.CurrentSide
@@ -415,6 +494,7 @@ func (analyzer *Analyzer) processMatchStart() {
 
 // This creates a Round, reset analyzer data related to the current round and set the new round as the current round.
 func (analyzer *Analyzer) createRound() {
+	analyzer.spillPositions()
 	analyzer.clutch1 = nil
 	analyzer.clutch2 = nil
 	analyzer.lastGrenadeThrownByPlayer = make(map[uint64]*Shot)
@@ -450,12 +530,7 @@ func (analyzer *Analyzer) handleRoundEnd(winnerTeam common.Team) {
 	analyzer.currentRound.WinnerSide = *analyzer.match.Team(constants.Side(winnerTeam)).CurrentSide
 	analyzer.currentRound.EndTick = analyzer.currentTick()
 	analyzer.currentRound.EndOfficiallyTick = analyzer.currentTick()
-	analyzer.currentRound.EndFrame = analyzer.parser.CurrentFrame()
-	analyzer.currentRound.EndOfficiallyFrame = analyzer.parser.CurrentFrame()
 
-	if analyzer.currentRound.FreezeTimeEndFrame == -1 {
-		analyzer.currentRound.FreezeTimeEndFrame = analyzer.parser.CurrentFrame()
-	}
 	if analyzer.currentRound.FreezeTimeEndTick == -1 {
 		analyzer.currentRound.FreezeTimeEndTick = analyzer.currentTick()
 	}
@@ -526,7 +601,6 @@ func (analyzer *Analyzer) defaultRoundFreezetimeChangedHandler(event events.Roun
 		analyzer.createPlayersEconomies()
 	} else {
 		analyzer.currentRound.FreezeTimeEndTick = analyzer.currentTick()
-		analyzer.currentRound.FreezeTimeEndFrame = analyzer.parser.CurrentFrame()
 		analyzer.lastFreezeTimeEndTick = analyzer.currentTick()
 	}
 }
@@ -549,6 +623,7 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 
 	parser.RegisterEventHandler(func(event events.TickRateInfoAvailable) {
 		match.TickRate = parser.TickRate()
+		analyzer.ticksPerSecond = ticksPerSecondFromTickRate(match.TickRate)
 	})
 
 	parser.RegisterEventHandler(func(event events.POVRecordingPlayerDetected) {
@@ -562,6 +637,17 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 	parser.RegisterEventHandler(func(event events.RoundStart) {
 		analyzer.registerUnknownPlayers()
 	})
+
+	if analyzer.isSource2 {
+		parser.RegisterEventHandler(func(events.DataTablesParsed) {
+			// CS2 team names are based on players' clan tag, keep them in sync when a player's clan tag changes.
+			parser.ServerClasses().FindByName("CCSPlayerController").OnEntityCreated(func(entity st.Entity) {
+				entity.Property("m_szClan").OnUpdate(func(value st.PropertyValue) {
+					analyzer.updateTeamNames()
+				})
+			})
+		})
+	}
 
 	parser.RegisterEventHandler(func(event events.ConVarsUpdated) {
 		for varName, varValue := range event.UpdatedConVars {
@@ -592,7 +678,7 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 			return
 		}
 
-		chickenDeath := newChickenDeath(analyzer.parser.CurrentFrame(), analyzer.currentTick(), analyzer.currentRound.Number, event.Killer.SteamID64, equipmentToWeaponName[event.Weapon.Type])
+		chickenDeath := newChickenDeath(analyzer.currentTick(), analyzer.currentRound.Number, event.Killer.SteamID64, equipmentToWeaponName[event.Weapon.Type])
 		analyzer.match.ChickenDeaths = append(analyzer.match.ChickenDeaths, chickenDeath)
 	})
 
@@ -629,7 +715,7 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 		}
 
 		analyzer.weaponsBoughtUniqueIDs = append(analyzer.weaponsBoughtUniqueIDs, event.Weapon.UniqueID().String())
-		match.PlayersBuy = append(match.PlayersBuy, newPlayerBuy(analyzer, event))
+		match.PlayersBuy = append(match.PlayersBuy, newPlayerBuy(analyzer, event.Player, event.Weapon))
 	})
 
 	parser.RegisterEventHandler(func(event events.PlayerHurt) {
@@ -650,6 +736,9 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 			analyzer.computeTeamsEconomy(analyzer.currentRound)
 			analyzer.lastFreezeTimeEndTick = -1
 		}
+
+		analyzer.detectFlashbangBuys()
+		analyzer.samplePlayerPositions()
 	})
 
 	if includePositions {
@@ -658,9 +747,17 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 				return
 			}
 
+			// Several frames may have the same tick, only the first position of an entity is captured for a tick.
+			captured := &analyzer.tickPositions
+			captured.startFrame(analyzer.currentTick(), analyzer.currentRound.Number)
+
 			for _, chicken := range analyzer.chickenEntities {
+				if hasPosition(captured, captured.chickens, chicken) {
+					continue
+				}
 				chickenPosition := newChickenPositionFromEntity(analyzer, chicken)
 				match.ChickenPositions = append(match.ChickenPositions, chickenPosition)
+				captured.chickens = append(captured.chickens, chicken)
 			}
 
 			// GrenadeProjectiles() and Infernos() are maps, ranging them yields a different order on every run.
@@ -668,29 +765,53 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 			projectiles := parser.GameState().GrenadeProjectiles()
 			analyzer.entityIDsScratch = sortedEntityIDs(analyzer.entityIDsScratch, projectiles)
 			for _, entityID := range analyzer.entityIDsScratch {
-				position := newGrenadePositionFromProjectile(analyzer, projectiles[entityID])
+				projectile := projectiles[entityID]
+				if hasPosition(captured, captured.projectiles, projectile) {
+					continue
+				}
+				position := newGrenadePositionFromProjectile(analyzer, projectile)
 				if position != nil {
 					match.GrenadePositions = append(match.GrenadePositions, position)
+					captured.projectiles = append(captured.projectiles, projectile)
 				}
 			}
 
 			infernos := parser.GameState().Infernos()
 			analyzer.entityIDsScratch = sortedEntityIDs(analyzer.entityIDsScratch, infernos)
 			for _, entityID := range analyzer.entityIDsScratch {
-				infernoPosition := newInfernoPositionFromInferno(analyzer, infernos[entityID])
+				inferno := infernos[entityID]
+				if hasPosition(captured, captured.infernos, inferno) {
+					continue
+				}
+				infernoPosition := newInfernoPositionFromInferno(analyzer, inferno)
 				if infernoPosition != nil {
 					match.InfernoPositions = append(match.InfernoPositions, infernoPosition)
+					captured.infernos = append(captured.infernos, inferno)
 				}
 			}
 
 			for _, player := range parser.GameState().Participants().Playing() {
+				if hasPosition(captured, captured.players, player) {
+					continue
+				}
 				playerPosition := newPlayerPosition(analyzer, player)
 				match.PlayerPositions = append(match.PlayerPositions, playerPosition)
+				captured.players = append(captured.players, player)
 			}
 
 			for _, hostage := range parser.GameState().Hostages() {
+				if hasPosition(captured, captured.hostages, hostage) {
+					continue
+				}
 				hostagePosition := newHostagePositionFromHostage(analyzer, hostage)
 				match.HostagePositions = append(match.HostagePositions, hostagePosition)
+				captured.hostages = append(captured.hostages, hostage)
+			}
+
+			// A round is spooled once it's over but a very long one (practice demo, long warmup) would keep all its
+			// positions in memory, so it's spooled in parts to bound the memory whatever the demo.
+			if len(match.PlayerPositions)+len(match.GrenadePositions) >= maxPositionsInMemory {
+				analyzer.spillPositions()
 			}
 		})
 
@@ -732,7 +853,6 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 			return
 		}
 
-		analyzer.currentRound.EndOfficiallyFrame = parser.CurrentFrame()
 		analyzer.currentRound.EndOfficiallyTick = analyzer.currentTick()
 	})
 
@@ -823,6 +943,10 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 	})
 
 	parser.RegisterEventHandler(func(event events.HeExplode) {
+		if event.Thrower != nil {
+			analyzer.lastHeGrenadeExplosionTickByPlayer[event.Thrower] = analyzer.currentTick()
+		}
+
 		if !analyzer.matchStarted() {
 			return
 		}
@@ -900,6 +1024,11 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 
 	parser.RegisterEventHandler(func(event events.PlayerFlashed) {
 		if !analyzer.matchStarted() || event.Player == nil || event.Attacker == nil || event.Player.IsBot {
+			return
+		}
+
+		// The game also blinds dead players, it has no effect.
+		if !event.Player.IsAlive() {
 			return
 		}
 
@@ -1079,20 +1208,7 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 			return
 		}
 
-		// Loop in reverse order to find the last purchase of the player and flag it as refunded.
-		for i := len(match.PlayersBuy) - 1; i >= 0; i-- {
-			buy := match.PlayersBuy[i]
-
-			if buy.PlayerSteamID64 != event.Player.SteamID64 || buy.WeaponName != equipmentToWeaponName[event.Weapon.Type] {
-				continue
-			}
-
-			if buy.RoundNumber != analyzer.currentRound.Number {
-				break
-			}
-
-			buy.HasRefunded = true
-		}
+		analyzer.flagLastBuyAsRefunded(event.Player, event.Weapon)
 	})
 
 	parser.RegisterEventHandler(func(event events.OvertimeNumberChanged) {
@@ -1372,7 +1488,6 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 				currentTick := analyzer.currentTick()
 				if lastTimeoutUpdateTick != currentTick && val.Float() == 0 && !analyzer.isRoundEndDetected {
 					analyzer.currentRound.StartTick = currentTick
-					analyzer.currentRound.StartFrame = parser.CurrentFrame()
 				}
 				lastTimeoutUpdateTick = currentTick
 			}
@@ -1402,4 +1517,15 @@ func defaultPostProcess(analyzer *Analyzer) {
 	if len(match.Rounds) < currentRound.Number {
 		match.Rounds = append(match.Rounds, currentRound)
 	}
+}
+
+// maxPositionsInMemory is the number of positions above which the positions of the current round are spooled before
+// it's over. A regular round has up to ~100k player positions at 64 ticks per second and ~200k at 128.
+const maxPositionsInMemory = 250_000
+
+// spillPositions moves the positions of the current round to the positions spool when positions are spooled.
+// It's called when a round is over, and during a round that has too many positions, so that only the positions of the
+// current round are in memory.
+func (analyzer *Analyzer) spillPositions() {
+	modelaccess.SpillPositions(analyzer.match, analyzer.currentRound.Number)
 }

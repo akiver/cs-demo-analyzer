@@ -5,7 +5,6 @@ import (
 )
 
 type Clutch struct {
-	Frame             int            `json:"frame"`
 	Tick              int            `json:"tick"`
 	RoundNumber       int            `json:"roundNumber"`
 	OpponentCount     int            `json:"opponentCount"`

@@ -3,7 +3,8 @@ module github.com/akiver/cs-demo-analyzer
 go 1.27.0
 
 require (
-	github.com/golang/geo v0.0.0-20250516193853-92f93c4cb289
+	github.com/golang/geo v0.0.0-20261106073233-5e8d6967632a
+	github.com/klauspost/compress v1.18.0
 	github.com/markus-wa/demoinfocs-golang/v4 v4.5.1
 	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-rc.2.0.20261220164857-774cd81bed9b
 	github.com/markus-wa/gobitread v0.2.6
@@ -19,4 +20,4 @@ require (
 	github.com/markus-wa/quickhull-go/v2 v2.2.0 // indirect
 )
 
-replace github.com/markus-wa/demoinfocs-golang/v4 v4.5.1 => github.com/markus-wa/demoinfocs-golang/v4 v4.5.2-0.20261019222625-b5a02b17ce7a
+replace github.com/markus-wa/demoinfocs-golang/v4 v4.5.1 => github.com/markus-wa/demoinfocs-golang/v4 v4.5.2-0.20261122234809-b7de0dd59922

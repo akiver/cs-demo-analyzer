@@ -1,7 +1,6 @@
 package model
 
 type BombDefused struct {
-	Frame                      int     `json:"frame"`
 	Tick                       int     `json:"tick"`
 	RoundNumber                int     `json:"roundNumber"`
 	Site                       string  `json:"site"`

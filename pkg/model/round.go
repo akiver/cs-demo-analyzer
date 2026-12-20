@@ -10,13 +10,9 @@ type Round struct {
 	match               *Match
 	Number              int                      `json:"number"`
 	StartTick           int                      `json:"startTick"`
-	StartFrame          int                      `json:"startFrame"`
 	FreezeTimeEndTick   int                      `json:"freezeTimeEndTick"`
-	FreezeTimeEndFrame  int                      `json:"freezeTimeEndFrame"`
 	EndTick             int                      `json:"endTick"`
-	EndFrame            int                      `json:"endFrame"`
 	EndOfficiallyTick   int                      `json:"endOfficiallyTick"`
-	EndOfficiallyFrame  int                      `json:"endOfficiallyFrame"`
 	OvertimeNumber      int                      `json:"overtimeNumber"`
 	TeamAName           string                   `json:"teamAName"`
 	TeamBName           string                   `json:"teamBName"`

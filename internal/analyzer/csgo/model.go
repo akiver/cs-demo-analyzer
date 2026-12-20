@@ -25,6 +25,8 @@ type (
 	PlayerBuy                = model.PlayerBuy
 	PlayerFlashed            = model.PlayerFlashed
 	PlayerPosition           = model.PlayerPosition
+	PlayerPositionSample     = model.PlayerPositionSample
+	PlayerWeapons            = model.PlayerWeapons
 	GrenadeBounce            = model.GrenadeBounce
 	GrenadePosition          = model.GrenadePosition
 	GrenadeProjectileDestroy = model.GrenadeProjectileDestroy

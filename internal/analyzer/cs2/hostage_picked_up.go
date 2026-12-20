@@ -5,10 +5,8 @@ import (
 )
 
 func newHostagePickedUp(analyzer *Analyzer, hostage *common.Hostage) *HostagePickedUp {
-	parser := analyzer.parser
 
 	return &HostagePickedUp{
-		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
 		PlayerSteamID64:        hostage.Leader().SteamID64(),

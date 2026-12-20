@@ -30,10 +30,8 @@ func newGrenadeBounceFromProjectile(analyzer *Analyzer, projectile *common.Grena
 
 	velocity := thrower.Velocity()
 
-	parser := analyzer.parser
 	throwerTeam := thrower.Team()
 	return &GrenadeBounce{
-		Frame:            parser.CurrentFrame(),
 		Tick:             analyzer.currentTick(),
 		RoundNumber:      analyzer.currentRound.Number,
 		GrenadeID:        projectile.WeaponInstance().UniqueID().String(),

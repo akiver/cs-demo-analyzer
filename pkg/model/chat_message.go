@@ -5,7 +5,6 @@ import (
 )
 
 type ChatMessage struct {
-	Frame           int            `json:"frame"`
 	Tick            int            `json:"tick"`
 	RoundNumber     int            `json:"roundNumber"`
 	Message         string         `json:"message"`

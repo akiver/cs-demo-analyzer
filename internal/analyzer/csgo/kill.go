@@ -5,6 +5,7 @@ import (
 
 	"github.com/akiver/cs-demo-analyzer/internal/math"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
+	"github.com/akiver/cs-demo-analyzer/pkg/model"
 	"github.com/golang/geo/r3"
 	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/common"
 	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/events"
@@ -19,7 +20,6 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 		fmt.Println("Player kill event without victim occurred")
 		return nil
 	}
-	parser := analyzer.parser
 	match := analyzer.match
 	var killerName string = "World"
 	var killerSteamID uint64
@@ -102,7 +102,6 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 	victimPosition := event.Victim.Position()
 
 	return &Kill{
-		Frame:                    parser.CurrentFrame(),
 		Tick:                     analyzer.currentTick(),
 		RoundNumber:              analyzer.currentRound.Number,
 		KillerName:               killerName,
@@ -143,5 +142,6 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 		IsThroughSmoke:           event.ThroughSmoke,
 		IsNoScope:                event.NoScope,
 		Distance:                 distance,
+		TimeToKill:               model.NoTimeToDamage,
 	}
 }

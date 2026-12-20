@@ -1,7 +1,6 @@
 package model
 
 type HostagePickedUp struct {
-	Frame                  int     `json:"frame"`
 	Tick                   int     `json:"tick"`
 	RoundNumber            int     `json:"roundNumber"`
 	HostageEntityId        int     `json:"hostageEntityId"`

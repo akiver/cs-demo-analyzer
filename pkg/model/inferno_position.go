@@ -5,7 +5,6 @@ import (
 )
 
 type InfernoPosition struct {
-	Frame            int        `json:"frame"`
 	Tick             int        `json:"tick"`
 	RoundNumber      int        `json:"roundNumber"`
 	ThrowerSteamID64 uint64     `json:"throwerSteamId"`

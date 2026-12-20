@@ -6,11 +6,9 @@ import (
 )
 
 func newBombPlantStart(analyzer *Analyzer, event events.BombPlantBegin) *BombPlantStart {
-	parser := analyzer.parser
 	player := event.Player
 
 	return &BombPlantStart{
-		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
 		PlanterName:            player.Name,

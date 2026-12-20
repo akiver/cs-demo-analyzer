@@ -15,10 +15,7 @@ func newInfernoPositionFromInferno(analyzer *Analyzer, inferno *common.Inferno) 
 		return nil
 	}
 
-	parser := analyzer.parser
-
 	return &InfernoPosition{
-		Frame:            parser.CurrentFrame(),
 		Tick:             analyzer.currentTick(),
 		RoundNumber:      analyzer.currentRound.Number,
 		UniqueID:         inferno.UniqueID().String(),

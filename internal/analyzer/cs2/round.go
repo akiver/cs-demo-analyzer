@@ -71,20 +71,19 @@ func newRound(number int, analyzer *Analyzer) *Round {
 	}
 
 	analyzer.weaponsBoughtUniqueIDs = weaponsIds
+	analyzer.playersFlashbangs = nil
 
 	round := &Round{
-		Number:             number,
-		StartFrame:         analyzer.parser.CurrentFrame(),
-		StartTick:          analyzer.currentTick(),
-		FreezeTimeEndFrame: -1,
-		FreezeTimeEndTick:  -1,
-		OvertimeNumber:     analyzer.match.OvertimeCount,
-		TeamAName:          analyzer.match.TeamA.Name,
-		TeamAScore:         analyzer.match.TeamA.Score,
-		TeamBName:          analyzer.match.TeamB.Name,
-		TeamBScore:         analyzer.match.TeamB.Score,
-		TeamASide:          *analyzer.match.TeamA.CurrentSide,
-		TeamBSide:          *analyzer.match.TeamB.CurrentSide,
+		Number:            number,
+		StartTick:         analyzer.currentTick(),
+		FreezeTimeEndTick: -1,
+		OvertimeNumber:    analyzer.match.OvertimeCount,
+		TeamAName:         analyzer.match.TeamA.Name,
+		TeamAScore:        analyzer.match.TeamA.Score,
+		TeamBName:         analyzer.match.TeamB.Name,
+		TeamBScore:        analyzer.match.TeamB.Score,
+		TeamASide:         *analyzer.match.TeamA.CurrentSide,
+		TeamBSide:         *analyzer.match.TeamB.CurrentSide,
 	}
 	modelaccess.SetRoundMatch(round, analyzer.match)
 	analyzer.computeTeamsEconomy(round)

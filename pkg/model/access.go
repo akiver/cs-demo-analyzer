@@ -25,4 +25,14 @@ func init() {
 		position.entityID = entityID
 		position.serialNum = serialNum
 	}
+	hooks.SetIsUtilityDamage = func(damage *Damage, isUtilityDamage bool) { damage.isUtilityDamage = isUtilityDamage }
+	hooks.SpoolPositions = (*Match).spoolPositions
+	hooks.SpillPositions = (*Match).spillPositions
+	hooks.PositionsSpoolError = (*Match).positionsSpoolError
+	hooks.ClosePositionsSpool = (*Match).closePositionsSpool
+	hooks.EachPlayerPositions = (*Match).eachPlayerPositions
+	hooks.EachGrenadePositions = (*Match).eachGrenadePositions
+	hooks.EachInfernoPositions = (*Match).eachInfernoPositions
+	hooks.EachChickenPositions = (*Match).eachChickenPositions
+	hooks.EachHostagePositions = (*Match).eachHostagePositions
 }

@@ -7,9 +7,7 @@ import (
 )
 
 func newChatMessageFromGameEvent(analyzer *Analyzer, event events.ChatMessage) *ChatMessage {
-	parser := analyzer.parser
 	return &ChatMessage{
-		Frame:           parser.CurrentFrame(),
 		Tick:            analyzer.currentTick(),
 		RoundNumber:     analyzer.currentRound.Number,
 		IsSenderAlive:   event.Sender.IsAlive(),
