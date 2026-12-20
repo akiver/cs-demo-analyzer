@@ -14,8 +14,8 @@ func newChatMessageFromGameEvent(analyzer *Analyzer, event events.ChatMessage) *
 		RoundNumber:     analyzer.currentRound.Number,
 		IsSenderAlive:   event.Sender.IsAlive(),
 		Message:         event.Text,
-		SenderName:      event.Sender.Name,
-		SenderSteamID64: event.Sender.SteamID64,
-		SenderSide:      constants.Side(event.Sender.Team),
+		SenderName:      event.Sender.Name(),
+		SenderSteamID64: event.Sender.SteamID64(),
+		SenderSide:      constants.Side(event.Sender.Team()),
 	}
 }

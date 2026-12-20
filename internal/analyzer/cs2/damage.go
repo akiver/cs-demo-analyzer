@@ -5,7 +5,7 @@ import (
 
 	"github.com/akiver/cs-demo-analyzer/internal/math"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
 )
 
@@ -21,9 +21,9 @@ func newDamageFromGameEvent(analyzer *Analyzer, event events.PlayerHurt) *Damage
 	attackerTeamName := "World"
 	isAttackerControllingBot := false
 	if event.Attacker != nil {
-		attackerSteamID = event.Attacker.SteamID64
-		attackerSide = event.Attacker.Team
-		attackerTeamName = match.Team(constants.Side(event.Attacker.Team)).Name
+		attackerSteamID = event.Attacker.SteamID64()
+		attackerSide = event.Attacker.Team()
+		attackerTeamName = match.Team(constants.Side(event.Attacker.Team())).Name
 		isAttackerControllingBot = event.Attacker.IsControllingBot()
 	}
 
@@ -33,19 +33,19 @@ func newDamageFromGameEvent(analyzer *Analyzer, event events.PlayerHurt) *Damage
 		Tick:                     analyzer.currentTick(),
 		HealthDamage:             math.Max(0, event.HealthDamageTaken),
 		ArmorDamage:              math.Max(0, event.ArmorDamageTaken),
-		VictimHealth:             math.Max(0, event.Player.Health()),
-		VictimArmor:              math.Max(0, event.Player.Armor()),
+		VictimHealth:             math.Max(0, event.Victim.Health()),
+		VictimArmor:              math.Max(0, event.Victim.Armor()),
 		VictimNewHealth:          math.Max(0, event.Health),
 		VictimNewArmor:           math.Max(0, event.Armor),
-		IsVictimControllingBot:   event.Player.IsControllingBot(),
+		IsVictimControllingBot:   event.Victim.IsControllingBot(),
 		AttackerSteamID64:        attackerSteamID,
 		AttackerSide:             constants.Side(attackerSide),
 		AttackerTeamName:         attackerTeamName,
 		IsAttackerControllingBot: isAttackerControllingBot,
-		VictimSteamID64:          event.Player.SteamID64,
-		VictimSide:               constants.Side(event.Player.Team),
-		VictimTeamName:           match.Team(constants.Side(event.Player.Team)).Name,
-		WeaponName:               equipmentToWeaponName[event.Weapon.Type],
+		VictimSteamID64:          event.Victim.SteamID64(),
+		VictimSide:               constants.Side(event.Victim.Team()),
+		VictimTeamName:           match.Team(constants.Side(event.Victim.Team())).Name,
+		WeaponName:               equipmentToWeaponName[event.Weapon.Type()],
 		WeaponType:               getEquipmentWeaponType(*event.Weapon),
 		HitGroup:                 constants.HitGroup(event.HitGroup),
 		WeaponUniqueID:           event.Weapon.UniqueID().String(),

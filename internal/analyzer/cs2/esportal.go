@@ -16,18 +16,18 @@ func createEsportalAnalyzer(analyzer *Analyzer) {
 		return isMatchStarted
 	}
 
-	parser.RegisterEventHandler(func(event events.MatchStartedChanged) {
+	parser.On(func(event events.MatchStartedChanged) {
 		if !event.OldIsStarted && event.NewIsStarted {
 			isMatchStarted = true
 			analyzer.processMatchStart()
 		}
 	})
 
-	parser.RegisterEventHandler(analyzer.defaultRoundFreezetimeChangedHandler)
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundStartHandler)
+	parser.On(analyzer.defaultRoundStartHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultAnnouncementWinPanelMatchHandler)
+	parser.On(analyzer.defaultAnnouncementWinPanelMatchHandler)
 }

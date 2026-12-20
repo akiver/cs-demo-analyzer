@@ -3,7 +3,7 @@ package cs2
 import (
 	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 	events "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
 	sendtables "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/sendtables"
 )
@@ -22,7 +22,7 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 		return matchStarted
 	}
 
-	parser.RegisterEventHandler(func(events.DataTablesParsed) {
+	parser.On(func(events.DataTablesParsed) {
 		serverClasses := parser.ServerClasses()
 		serverClasses.FindByName("CCSTeam").OnEntityCreated(func(entity *sendtables.Entity) {
 			entity.Property("m_szClanTeamname").OnUpdate(func(value sendtables.PropertyValue) {
@@ -33,12 +33,12 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 		serverClasses.FindByName("CCSGameRulesProxy").OnEntityCreated(func(entity *sendtables.Entity) {
 			entity.Property("m_pGameRules.m_eRoundEndReason").OnUpdate(func(value sendtables.PropertyValue) {
 				if value.Int() == int(events.RoundEndReasonDraw) {
-					roundEndWinnerTeam := entity.PropertyValueMust("m_pGameRules.m_iRoundEndWinnerTeam").Int()
+					roundEndWinnerTeam := entity.MustPropertyValue("m_pGameRules.m_iRoundEndWinnerTeam").Int()
 					if roundEndWinnerTeam == int(common.TeamSpectators) {
 						// backup restore, the match is now paused, the match will resume when m_bMatchWaitingForResume is set to false
 						matchStarted = false
 						isPausedDueToBackupRestore = true
-						roundPlayedCount := entity.PropertyValueMust("m_pGameRules.m_totalRoundsPlayed").Int()
+						roundPlayedCount := entity.MustPropertyValue("m_pGameRules.m_totalRoundsPlayed").Int()
 						if roundPlayedCount == 0 {
 							analyzer.reset()
 						} else {
@@ -50,7 +50,7 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 
 			entity.Property("m_pGameRules.m_bMatchWaitingForResume").OnUpdate(func(value sendtables.PropertyValue) {
 				// Resume the match when the backup restore is done
-				if isPausedDueToBackupRestore && !value.BoolVal() {
+				if isPausedDueToBackupRestore && !value.Bool() {
 					matchStarted = true
 					isPausedDueToBackupRestore = false
 					currentRound := analyzer.currentRound
@@ -66,7 +66,7 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 			})
 		})
 
-		parser.RegisterEventHandler(func(event events.MatchStartedChanged) {
+		parser.On(func(event events.MatchStartedChanged) {
 			analyzer.registerUnknownPlayers()
 			matchStarted = event.NewIsStarted
 			if matchStarted {
@@ -79,7 +79,7 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 			}
 		})
 
-		parser.RegisterEventHandler(func(event events.RoundFreezetimeChanged) {
+		parser.On(func(event events.RoundFreezetimeChanged) {
 			if !analyzer.matchStarted() || gameEndTick == analyzer.currentTick() {
 				return
 			}
@@ -97,7 +97,7 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 		})
 	})
 
-	parser.RegisterEventHandler(func(event events.RoundStart) {
+	parser.On(func(event events.RoundStart) {
 		if !analyzer.matchStarted() || analyzer.currentTick() == 0 || len(match.Rounds) == 0 {
 			return
 		}
@@ -105,7 +105,7 @@ func createMatchZyAnalyzer(analyzer *Analyzer) {
 		analyzer.createRound()
 	})
 
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultAnnouncementWinPanelMatchHandler)
+	parser.On(analyzer.defaultAnnouncementWinPanelMatchHandler)
 }

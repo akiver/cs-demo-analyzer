@@ -18,32 +18,32 @@ func createRenownAnalyzer(analyzer *Analyzer) {
 		return matchStarted
 	}
 
-	parser.RegisterEventHandler(func(events.DataTablesParsed) {
+	parser.On(func(events.DataTablesParsed) {
 		parser.ServerClasses().FindByName("CCSGameRulesProxy").OnEntityCreated(func(entity *st.Entity) {
 			entity.Property("m_pGameRules.m_bTechnicalTimeOut").OnUpdate(func(val st.PropertyValue) {
-				isGamePaused = val.BoolVal()
+				isGamePaused = val.Bool()
 			})
 		})
 	})
 
-	parser.RegisterEventHandler(func(event events.PlayerConnect) {
+	parser.On(func(event events.PlayerConnect) {
 		if isGamePaused {
 			analyzer.createOrUpdatePlayerEconomy(event.Player)
 		}
 	})
 
-	parser.RegisterEventHandler(func(event events.MatchStartedChanged) {
+	parser.On(func(event events.MatchStartedChanged) {
 		matchStarted = event.NewIsStarted
 		if matchStarted {
 			analyzer.processMatchStart()
 		}
 	})
 
-	parser.RegisterEventHandler(analyzer.defaultRoundFreezetimeChangedHandler)
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundStartHandler)
+	parser.On(analyzer.defaultRoundStartHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultAnnouncementWinPanelMatchHandler)
+	parser.On(analyzer.defaultAnnouncementWinPanelMatchHandler)
 }

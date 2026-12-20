@@ -15,8 +15,8 @@ func createPraccAnalyzer(analyzer *Analyzer) {
 		return matchStarted
 	}
 
-	parser.RegisterEventHandler(analyzer.defaultRoundStartHandler)
-	parser.RegisterEventHandler(analyzer.defaultRoundFreezetimeChangedHandler)
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
-	parser.RegisterEventHandler(analyzer.defaultAnnouncementWinPanelMatchHandler)
+	parser.On(analyzer.defaultRoundStartHandler)
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultAnnouncementWinPanelMatchHandler)
 }

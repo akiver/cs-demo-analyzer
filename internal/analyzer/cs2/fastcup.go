@@ -13,7 +13,7 @@ func createFastcupAnalyzer(analyzer *Analyzer) {
 		return matchStarted
 	}
 
-	parser.RegisterEventHandler(func(events.DataTablesParsed) {
+	parser.On(func(events.DataTablesParsed) {
 		parser.ServerClasses().FindByName("CCSGameRulesProxy").OnEntityCreated(func(entity *st.Entity) {
 			// Match start detection - the match really starts when:
 			// 1. The warmup period is over
@@ -30,7 +30,7 @@ func createFastcupAnalyzer(analyzer *Analyzer) {
 					return
 				}
 
-				playersCanBuy := !val.BoolVal()
+				playersCanBuy := !val.Bool()
 				if playersCanBuy && !analyzer.matchStarted() {
 					matchStarted = true
 					analyzer.processMatchStart()
@@ -39,13 +39,13 @@ func createFastcupAnalyzer(analyzer *Analyzer) {
 		})
 	})
 
-	parser.RegisterEventHandler(analyzer.defaultRoundFreezetimeChangedHandler)
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundStartHandler)
+	parser.On(analyzer.defaultRoundStartHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
 
-	parser.RegisterEventHandler(func(event events.AnnouncementWinPanelMatch) {
+	parser.On(func(event events.AnnouncementWinPanelMatch) {
 		analyzer.updatePlayersScores()
 		matchStarted = false
 	})

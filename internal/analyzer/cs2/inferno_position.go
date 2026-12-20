@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/golang/geo/r2"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newInfernoPositionFromInferno(analyzer *Analyzer, inferno *common.Inferno) *InfernoPosition {
@@ -22,11 +22,11 @@ func newInfernoPositionFromInferno(analyzer *Analyzer, inferno *common.Inferno) 
 		Tick:             analyzer.currentTick(),
 		RoundNumber:      analyzer.currentRound.Number,
 		UniqueID:         inferno.UniqueID().String(),
-		ThrowerSteamID64: thrower.SteamID64,
-		ThrowerName:      thrower.Name,
-		X:                inferno.Entity.Position().X,
-		Y:                inferno.Entity.Position().Y,
-		Z:                inferno.Entity.Position().Z,
+		ThrowerSteamID64: thrower.SteamID64(),
+		ThrowerName:      thrower.Name(),
+		X:                inferno.Entity().Position().X,
+		Y:                inferno.Entity().Position().Y,
+		Z:                inferno.Entity().Position().Z,
 		ConvexHull2D:     analyzer.infernoConvexHull2D(inferno),
 	}
 }

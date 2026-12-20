@@ -2,7 +2,7 @@ package cs2
 
 import (
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newPlayerEconomy(analyzer *Analyzer, player *common.Player) *PlayerEconomy {
@@ -15,20 +15,20 @@ func newPlayerEconomy(analyzer *Analyzer, player *common.Player) *PlayerEconomy 
 
 	economy := &PlayerEconomy{
 		RoundNumber:    analyzer.currentRound.Number,
-		SteamID64:      player.SteamID64,
-		Name:           player.Name,
+		SteamID64:      player.SteamID64(),
+		Name:           player.Name(),
 		StartMoney:     startMoney,
 		EquipmentValue: player.EquipmentValueCurrent(),
 		MoneySpent:     player.MoneySpentThisRound(),
 		Type:           computePlayerEconomyType(analyzer, player),
-		PlayerSide:     constants.Side(player.Team),
+		PlayerSide:     constants.Side(player.Team()),
 	}
 
 	return economy
 }
 
 func (analyzer *Analyzer) updatePlayerEconomy(economy *PlayerEconomy, player *common.Player) {
-	economy.PlayerSide = constants.Side(player.Team)
+	economy.PlayerSide = constants.Side(player.Team())
 	economy.EquipmentValue = player.EquipmentValueCurrent()
 	economy.MoneySpent = player.MoneySpentThisRound()
 	economy.Type = computePlayerEconomyType(analyzer, player)

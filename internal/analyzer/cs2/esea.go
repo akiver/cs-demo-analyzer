@@ -5,7 +5,7 @@ import (
 	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 	events "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
 	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/sendtables"
 )
@@ -44,7 +44,7 @@ func createEseaAnalyzer(analyzer *Analyzer) {
 		analyzer.updatePlayersScores()
 	}
 
-	parser.RegisterEventHandler(func(event events.MatchStart) {
+	parser.On(func(event events.MatchStart) {
 		analyzer.registerUnknownPlayers()
 		currentTick := analyzer.currentTick()
 
@@ -82,7 +82,7 @@ func createEseaAnalyzer(analyzer *Analyzer) {
 		lastMatchStartTick = currentTick
 	})
 
-	parser.RegisterEventHandler(func(event events.RoundStart) {
+	parser.On(func(event events.RoundStart) {
 		if !analyzer.matchStarted() {
 			return
 		}
@@ -91,7 +91,7 @@ func createEseaAnalyzer(analyzer *Analyzer) {
 		analyzer.createRound()
 	})
 
-	parser.RegisterEventHandler(func(event events.RoundFreezetimeChanged) {
+	parser.On(func(event events.RoundFreezetimeChanged) {
 		freezetimeEnded := !event.NewIsFreezetime
 		if freezetimeEnded {
 			analyzer.currentRound.FreezeTimeEndTick = analyzer.currentTick()
@@ -100,14 +100,14 @@ func createEseaAnalyzer(analyzer *Analyzer) {
 		}
 	})
 
-	parser.RegisterEventHandler(func(events.DataTablesParsed) {
+	parser.On(func(events.DataTablesParsed) {
 		parser.ServerClasses().FindByName("CCSGameRulesProxy").OnEntityCreated(func(entity *sendtables.Entity) {
 			gameRestartProp := entity.Property("cs_gamerules_data.m_bGameRestart")
 			if gameRestartProp == nil {
 				gameRestartProp = entity.Property("m_pGameRules.m_bGameRestart")
 			}
 			gameRestartProp.OnUpdate(func(value sendtables.PropertyValue) {
-				isRestarting := value.BoolVal()
+				isRestarting := value.Bool()
 				if isRestarting && matchStarted {
 					matchStarted = false
 					if len(match.Rounds) > 1 {
@@ -145,9 +145,9 @@ func createEseaAnalyzer(analyzer *Analyzer) {
 
 				// Remove coaches from players and record them as coaches
 				for _, player := range parser.GameState().Participants().All() {
-					if player.EntityID == entity.ID() {
-						if analyzer.match.PlayersBySteamID[player.SteamID64] != nil {
-							delete(analyzer.match.PlayersBySteamID, player.SteamID64)
+					if player.EntityID() == entity.ID() {
+						if analyzer.match.PlayersBySteamID[player.SteamID64()] != nil {
+							delete(analyzer.match.PlayersBySteamID, player.SteamID64())
 						}
 						analyzer.registerCoach(player, teamNumber)
 						break

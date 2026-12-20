@@ -5,8 +5,8 @@ go 1.27.0
 require (
 	github.com/golang/geo v0.0.0-20250516193853-92f93c4cb289
 	github.com/markus-wa/demoinfocs-golang/v4 v4.5.1
-	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-alpha.3
-	github.com/markus-wa/gobitread v0.2.5
+	github.com/markus-wa/demoinfocs-golang/v6 v6.0.0-rc.2.0.20261220164857-774cd81bed9b
+	github.com/markus-wa/gobitread v0.2.6
 	github.com/pkg/errors v0.9.1
 	google.golang.org/protobuf v1.36.12
 )

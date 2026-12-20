@@ -2,7 +2,7 @@ package cs2
 
 import (
 	"github.com/akiver/cs-demo-analyzer/internal/converters"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
 )
 
@@ -16,9 +16,9 @@ func newBombDefused(analyzer *Analyzer, event events.BombDefused) *BombDefused {
 		if !player.IsAlive() {
 			continue
 		}
-		if player.Team == common.TeamCounterTerrorists {
+		if player.Team() == common.TeamCounterTerrorists {
 			counterTerroristAliveCount++
-		} else if player.Team == common.TeamTerrorists {
+		} else if player.Team() == common.TeamTerrorists {
 			terroristAliveCount++
 		}
 	}
@@ -27,10 +27,10 @@ func newBombDefused(analyzer *Analyzer, event events.BombDefused) *BombDefused {
 		Frame:                      parser.CurrentFrame(),
 		Tick:                       analyzer.currentTick(),
 		RoundNumber:                analyzer.currentRound.Number,
-		DefuserName:                player.Name,
-		DefuserSteamID64:           player.SteamID64,
+		DefuserName:                player.Name(),
+		DefuserSteamID64:           player.SteamID64(),
 		IsPlayerControllingBot:     player.IsControllingBot(),
-		Site:                       converters.BombsiteToString(event.BombEvent.Site),
+		Site:                       converters.BombsiteToString(event.Site),
 		X:                          player.Position().X,
 		Y:                          player.Position().Y,
 		Z:                          player.Position().Z,

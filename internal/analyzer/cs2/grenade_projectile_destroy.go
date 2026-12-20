@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newGrenadeProjectileDestroyFromProjectile(analyzer *Analyzer, projectile *common.GrenadeProjectile) *GrenadeProjectileDestroy {
@@ -13,15 +13,15 @@ func newGrenadeProjectileDestroyFromProjectile(analyzer *Analyzer, projectile *c
 		return nil
 	}
 
-	thrower := projectile.Thrower
+	thrower := projectile.Thrower()
 	if thrower == nil {
 		fmt.Println("Thrower nil in grenade projectile destroy creation, falling back to owner")
-		if projectile.WeaponInstance == nil {
+		if projectile.WeaponInstance() == nil {
 			fmt.Println("Projectile weapon instance nil in grenade projectile destroy creation")
 			return nil
 		}
 
-		thrower = projectile.WeaponInstance.Owner
+		thrower = projectile.WeaponInstance().Owner()
 		if thrower == nil {
 			fmt.Println("Owner nil in grenade projectile destroy creation")
 			return nil
@@ -31,19 +31,19 @@ func newGrenadeProjectileDestroyFromProjectile(analyzer *Analyzer, projectile *c
 	velocity := thrower.Velocity()
 
 	parser := analyzer.parser
-	throwerTeam := thrower.Team
+	throwerTeam := thrower.Team()
 	return &GrenadeProjectileDestroy{
 		Frame:            parser.CurrentFrame(),
 		Tick:             analyzer.currentTick(),
 		RoundNumber:      analyzer.currentRound.Number,
-		GrenadeID:        projectile.WeaponInstance.UniqueID().String(),
+		GrenadeID:        projectile.WeaponInstance().UniqueID().String(),
 		ProjectileID:     projectile.UniqueID().String(),
-		GrenadeName:      equipmentToWeaponName[projectile.WeaponInstance.Type],
+		GrenadeName:      equipmentToWeaponName[projectile.WeaponInstance().Type()],
 		X:                projectile.Position().X,
 		Y:                projectile.Position().Y,
 		Z:                projectile.Position().Z,
-		ThrowerSteamID64: thrower.SteamID64,
-		ThrowerName:      thrower.Name,
+		ThrowerSteamID64: thrower.SteamID64(),
+		ThrowerName:      thrower.Name(),
 		ThrowerSide:      constants.Side(throwerTeam),
 		ThrowerTeamName:  analyzer.match.Team(constants.Side(throwerTeam)).Name,
 		ThrowerVelocityX: velocity.X,

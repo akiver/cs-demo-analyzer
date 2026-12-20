@@ -5,7 +5,7 @@ import (
 
 	"github.com/akiver/cs-demo-analyzer/internal/math"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
 )
 
@@ -31,10 +31,10 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 	var killerY float64
 	var killerZ float64
 	if event.Killer != nil {
-		killerName = event.Killer.Name
-		killerSteamID = event.Killer.SteamID64
-		killerSide = event.Killer.Team
-		killerTeamName = match.Team(constants.Side(event.Killer.Team)).Name
+		killerName = event.Killer.Name()
+		killerSteamID = event.Killer.SteamID64()
+		killerSide = event.Killer.Team()
+		killerTeamName = match.Team(constants.Side(event.Killer.Team())).Name
 		isKillerControllingBot = event.Killer.IsControllingBot()
 		killerX = event.Killer.Position().X
 		killerY = event.Killer.Position().Y
@@ -44,7 +44,7 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 	}
 
 	var isVictimInspectingWeapon bool
-	victim := analyzer.match.PlayersBySteamID[event.Victim.SteamID64]
+	victim := analyzer.match.PlayersBySteamID[event.Victim.SteamID64()]
 	if victim != nil {
 		isVictimInspectingWeapon = analyzer.isInspectingWeapon(victim)
 		// if inspection was cancelled and 2+ seconds have passed, consider that the victim is no longer inspecting the weapon
@@ -57,7 +57,7 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 	var isTradeKill bool
 	for _, kill := range analyzer.match.Kills {
 		if kill.RoundNumber == analyzer.currentRound.Number && killerSteamID != 0 {
-			if kill.KillerSteamID64 == event.Victim.SteamID64 && !analyzer.secondsHasPassedSinceTick(tradeKillDelaySeconds, kill.Tick) {
+			if kill.KillerSteamID64 == event.Victim.SteamID64() && !analyzer.secondsHasPassedSinceTick(tradeKillDelaySeconds, kill.Tick) {
 				isTradeKill = true
 				kill.IsTradeDeath = true
 			}
@@ -73,10 +73,10 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 	var assisterY float64
 	var assisterZ float64
 	if event.Assister != nil {
-		assisterName = event.Assister.Name
-		assisterSteamID = event.Assister.SteamID64
-		assisterSide = event.Assister.Team
-		assisterTeamName = match.Team(constants.Side(event.Assister.Team)).Name
+		assisterName = event.Assister.Name()
+		assisterSteamID = event.Assister.SteamID64()
+		assisterSide = event.Assister.Team()
+		assisterTeamName = match.Team(constants.Side(event.Assister.Team())).Name
 		isAssisterControllingBot = event.Assister.IsControllingBot()
 		assisterX = event.Assister.Position().X
 		assisterY = event.Assister.Position().Y
@@ -98,17 +98,17 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 		KillerSteamID64:          killerSteamID,
 		KillerSide:               constants.Side(killerSide),
 		KillerTeamName:           killerTeamName,
-		VictimName:               event.Victim.Name,
-		VictimSteamID64:          event.Victim.SteamID64,
-		VictimSide:               constants.Side(event.Victim.Team),
-		VictimTeamName:           match.Team(constants.Side(event.Victim.Team)).Name,
+		VictimName:               event.Victim.Name(),
+		VictimSteamID64:          event.Victim.SteamID64(),
+		VictimSide:               constants.Side(event.Victim.Team()),
+		VictimTeamName:           match.Team(constants.Side(event.Victim.Team())).Name,
 		AssisterName:             assisterName,
 		AssisterSteamID64:        assisterSteamID,
 		AssisterSide:             constants.Side(assisterSide),
 		AssisterTeamName:         assisterTeamName,
 		IsHeadshot:               event.IsHeadshot,
 		PenetratedObjects:        event.PenetratedObjects,
-		WeaponName:               equipmentToWeaponName[event.Weapon.Type],
+		WeaponName:               equipmentToWeaponName[event.Weapon.Type()],
 		WeaponType:               getEquipmentWeaponType(*event.Weapon),
 		IsKillerControllingBot:   isKillerControllingBot,
 		IsVictimControllingBot:   event.Victim.IsControllingBot(),

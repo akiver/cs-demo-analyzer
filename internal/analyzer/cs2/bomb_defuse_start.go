@@ -1,7 +1,7 @@
 package cs2
 
 import (
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newBombDefuseStart(analyzer *Analyzer, player *common.Player) *BombDefuseStart {
@@ -11,8 +11,8 @@ func newBombDefuseStart(analyzer *Analyzer, player *common.Player) *BombDefuseSt
 		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
-		PlanterName:            player.Name,
-		PlanterSteamID64:       player.SteamID64,
+		PlanterName:            player.Name(),
+		PlanterSteamID64:       player.SteamID64(),
 		IsPlayerControllingBot: player.IsControllingBot(),
 		X:                      player.Position().X,
 		Y:                      player.Position().Y,

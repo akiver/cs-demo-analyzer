@@ -16,20 +16,20 @@ func createFaceItAnalyzer(analyzer *Analyzer) {
 		return matchStarted
 	}
 
-	parser.RegisterEventHandler(func(event events.MatchStartedChanged) {
+	parser.On(func(event events.MatchStartedChanged) {
 		if !event.OldIsStarted && event.NewIsStarted && !analyzer.isKnifeRound() {
 			matchStarted = true
 			analyzer.processMatchStart()
 		}
 	})
 
-	parser.RegisterEventHandler(analyzer.defaultRoundFreezetimeChangedHandler)
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundStartHandler)
+	parser.On(analyzer.defaultRoundStartHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
 
-	parser.RegisterEventHandler(func(event events.AnnouncementWinPanelMatch) {
+	parser.On(func(event events.AnnouncementWinPanelMatch) {
 		analyzer.updatePlayersScores()
 		matchStarted = false
 	})

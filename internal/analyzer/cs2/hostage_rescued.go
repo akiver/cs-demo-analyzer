@@ -1,7 +1,7 @@
 package cs2
 
 import (
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newHostageRescued(analyzer *Analyzer, hostage *common.Hostage) *HostageRescued {
@@ -11,9 +11,9 @@ func newHostageRescued(analyzer *Analyzer, hostage *common.Hostage) *HostageResc
 		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
-		PlayerSteamID64:        hostage.Leader().SteamID64,
+		PlayerSteamID64:        hostage.Leader().SteamID64(),
 		IsPlayerControllingBot: hostage.Leader().IsControllingBot(),
-		HostageEntityId:        hostage.Entity.ID(),
+		HostageEntityId:        hostage.Entity().ID(),
 		X:                      hostage.Position().X,
 		Y:                      hostage.Position().Y,
 		Z:                      hostage.Position().Z,

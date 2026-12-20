@@ -21,7 +21,7 @@ func newFlashbangExplodeFromGameEvent(analyzer *Analyzer, event events.FlashExpl
 		return nil
 	}
 
-	throwerTeam := thrower.Team
+	throwerTeam := thrower.Team()
 	parser := analyzer.parser
 	projectileID := findGrenadeProjectileID(analyzer, grenade.UniqueID(), event.Position)
 
@@ -36,8 +36,8 @@ func newFlashbangExplodeFromGameEvent(analyzer *Analyzer, event events.FlashExpl
 		X:                event.Position.X,
 		Y:                event.Position.Y,
 		Z:                event.Position.Z,
-		ThrowerSteamID64: thrower.SteamID64,
-		ThrowerName:      thrower.Name,
+		ThrowerSteamID64: thrower.SteamID64(),
+		ThrowerName:      thrower.Name(),
 		ThrowerSide:      constants.Side(throwerTeam),
 		ThrowerTeamName:  analyzer.match.Team(constants.Side(throwerTeam)).Name,
 		ThrowerVelocityX: velocity.X,

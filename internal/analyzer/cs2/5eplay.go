@@ -13,7 +13,7 @@ func createFiveEPlayAnalyzer(analyzer *Analyzer) {
 		return isMatchStarted
 	}
 
-	parser.RegisterEventHandler(func(event events.IsWarmupPeriodChanged) {
+	parser.On(func(event events.IsWarmupPeriodChanged) {
 		// Match start detection - if there is a knife round the detection will be done with the m_bGameRestart prop.
 		if event.OldIsWarmupPeriod && !event.NewIsWarmupPeriod {
 			isKnifeRound := false
@@ -33,7 +33,7 @@ func createFiveEPlayAnalyzer(analyzer *Analyzer) {
 		}
 	})
 
-	parser.RegisterEventHandler(func(events.DataTablesParsed) {
+	parser.On(func(events.DataTablesParsed) {
 		parser.ServerClasses().FindByName("CCSGameRulesProxy").OnEntityCreated(func(entity *st.Entity) {
 			// Match start detection when there was a knife round - the game really starts after a restart.
 			var gameRestartProp *st.Property
@@ -44,7 +44,7 @@ func createFiveEPlayAnalyzer(analyzer *Analyzer) {
 			}
 
 			gameRestartProp.OnUpdate(func(val st.PropertyValue) {
-				newIsRestarting := val.BoolVal()
+				newIsRestarting := val.Bool()
 				if isRestarting && !newIsRestarting {
 					isMatchStarted = true
 					analyzer.processMatchStart()
@@ -54,24 +54,24 @@ func createFiveEPlayAnalyzer(analyzer *Analyzer) {
 		})
 	})
 
-	parser.RegisterEventHandler(func(event events.GameHalfEnded) {
+	parser.On(func(event events.GameHalfEnded) {
 		analyzer.isFirstRoundOfHalf = true
 	})
 
-	parser.RegisterEventHandler(analyzer.defaultRoundFreezetimeChangedHandler)
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundStartHandler)
+	parser.On(analyzer.defaultRoundStartHandler)
 
-	parser.RegisterEventHandler(analyzer.defaultRoundEndOfficiallyHandler)
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
 
-	parser.RegisterEventHandler(func(event events.MatchStartedChanged) {
+	parser.On(func(event events.MatchStartedChanged) {
 		// Match end detection
 		if isMatchStarted && !event.NewIsStarted {
 			isMatchStarted = false
 		}
 	})
 
-	parser.RegisterEventHandler(func(event events.AnnouncementWinPanelMatch) {
+	parser.On(func(event events.AnnouncementWinPanelMatch) {
 		analyzer.updatePlayersScores()
 		isMatchStarted = false
 	})

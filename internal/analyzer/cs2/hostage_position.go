@@ -3,7 +3,7 @@ package cs2
 import (
 	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newHostagePositionFromHostage(analyzer *Analyzer, hostage *common.Hostage) *HostagePosition {
@@ -18,7 +18,7 @@ func newHostagePositionFromHostage(analyzer *Analyzer, hostage *common.Hostage) 
 		Z:           hostage.Position().Z,
 		State:       constants.HostageState(hostage.State()),
 	}
-	modelaccess.SetHostageEntity(position, hostage.Entity.ID(), hostage.Entity.SerialNum())
+	modelaccess.SetHostageEntity(position, hostage.Entity().ID(), hostage.Entity().SerialNum())
 
 	return position
 }

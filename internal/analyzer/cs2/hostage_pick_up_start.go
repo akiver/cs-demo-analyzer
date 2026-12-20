@@ -1,7 +1,7 @@
 package cs2
 
 import (
-	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 func newHostagePickupStart(analyzer *Analyzer, player *common.Player, hostage *common.Hostage) *HostagePickUpStart {
@@ -11,9 +11,9 @@ func newHostagePickupStart(analyzer *Analyzer, player *common.Player, hostage *c
 		Frame:                  parser.CurrentFrame(),
 		Tick:                   analyzer.currentTick(),
 		RoundNumber:            analyzer.currentRound.Number,
-		PlayerSteamID64:        player.SteamID64,
+		PlayerSteamID64:        player.SteamID64(),
 		IsPlayerControllingBot: player.IsControllingBot(),
-		HostageEntityId:        hostage.Entity.ID(),
+		HostageEntityId:        hostage.Entity().ID(),
 		X:                      hostage.Position().X,
 		Y:                      hostage.Position().Y,
 		Z:                      hostage.Position().Z,
