@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/golang/geo/r3"
-	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/common"
+	common "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/cs"
 )
 
 // Demos don't contain players' bones. The body of a player is approximated with points placed from their origin

@@ -421,7 +421,7 @@
       "kast": 86.36364,
       "bombDefusedCount": 0,
       "bombPlantedCount": 0,
-      "healthDamage": 2268,
+      "healthDamage": 2600,
       "armorDamage": 422,
       "utilityDamage": 142,
       "headshotCount": 15,
@@ -444,7 +444,7 @@
       "hostageRescuedCount": 0,
       "averageKillPerRound": 1.0454545,
       "averageDeathPerRound": 0.6818182,
-      "averageDamagePerRound": 103.09091,
+      "averageDamagePerRound": 118.181816,
       "utilityDamagePerRound": 6.4545455,
       "firstKillCount": 2,
       "firstDeathCount": 1,
@@ -458,7 +458,7 @@
       "fourKillCount": 0,
       "fiveKillCount": 0,
       "hltvRating": 1.3709975,
-      "hltvRating2": 1.5937753,
+      "hltvRating2": 1.6420661,
       "averageTimeToDamage": 566.5,
       "averageTimeToKill": 977.1579
     },
@@ -490,7 +490,7 @@
       "kast": 59.090908,
       "bombDefusedCount": 0,
       "bombPlantedCount": 1,
-      "healthDamage": 1753,
+      "healthDamage": 1754,
       "armorDamage": 379,
       "utilityDamage": 209,
       "headshotCount": 5,
@@ -513,7 +513,7 @@
       "hostageRescuedCount": 0,
       "averageKillPerRound": 0.54545456,
       "averageDeathPerRound": 0.72727275,
-      "averageDamagePerRound": 79.681816,
+      "averageDamagePerRound": 79.72727,
       "utilityDamagePerRound": 9.5,
       "firstKillCount": 4,
       "firstDeathCount": 4,
@@ -527,7 +527,7 @@
       "fourKillCount": 0,
       "fiveKillCount": 0,
       "hltvRating": 0.8106084,
-      "hltvRating2": 0.86791277,
+      "hltvRating2": 0.8680582,
       "averageTimeToDamage": 701.8095,
       "averageTimeToKill": 1036.1
     },
@@ -697,7 +697,7 @@
       "kast": 77.27273,
       "bombDefusedCount": 0,
       "bombPlantedCount": 3,
-      "healthDamage": 1578,
+      "healthDamage": 1866,
       "armorDamage": 285,
       "utilityDamage": 71,
       "headshotCount": 9,
@@ -720,7 +720,7 @@
       "hostageRescuedCount": 0,
       "averageKillPerRound": 0.95454544,
       "averageDeathPerRound": 0.6363636,
-      "averageDamagePerRound": 71.72727,
+      "averageDamagePerRound": 84.818184,
       "utilityDamagePerRound": 3.2272727,
       "firstKillCount": 4,
       "firstDeathCount": 0,
@@ -734,7 +734,7 @@
       "fourKillCount": 1,
       "fiveKillCount": 0,
       "hltvRating": 1.4113181,
-      "hltvRating2": 1.3591095,
+      "hltvRating2": 1.4010005,
       "averageTimeToDamage": 625.6818,
       "averageTimeToKill": 715.8125
     }
@@ -145774,7 +145774,7 @@
     {
       "tick": 16254,
       "roundNumber": 3,
-      "healthDamage": 0,
+      "healthDamage": 100,
       "armorDamage": 0,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 2,
@@ -146878,7 +146878,7 @@
     {
       "tick": 24712,
       "roundNumber": 4,
-      "healthDamage": 27,
+      "healthDamage": 28,
       "armorDamage": 3,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -146924,7 +146924,7 @@
     {
       "tick": 24731,
       "roundNumber": 4,
-      "healthDamage": 4,
+      "healthDamage": 5,
       "armorDamage": 0,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -146947,7 +146947,7 @@
     {
       "tick": 24834,
       "roundNumber": 4,
-      "healthDamage": 0,
+      "healthDamage": 7,
       "armorDamage": 3,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -147108,7 +147108,7 @@
     {
       "tick": 27380,
       "roundNumber": 5,
-      "healthDamage": 0,
+      "healthDamage": 100,
       "armorDamage": 15,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 2,
@@ -147146,7 +147146,7 @@
       "victimTeamName": "Team B",
       "isVictimControllingBot": false,
       "hitgroup": 3,
-      "weaponName": "M4A4",
+      "weaponName": "M4A1",
       "weaponType": "rifle",
       "weaponUniqueId": "redacted",
       "timeToDamage": 172
@@ -147238,7 +147238,7 @@
       "victimTeamName": "Team B",
       "isVictimControllingBot": false,
       "hitgroup": 3,
-      "weaponName": "M4A4",
+      "weaponName": "M4A1",
       "weaponType": "rifle",
       "weaponUniqueId": "redacted",
       "timeToDamage": -1
@@ -147307,7 +147307,7 @@
       "victimTeamName": "Team B",
       "isVictimControllingBot": false,
       "hitgroup": 3,
-      "weaponName": "M4A4",
+      "weaponName": "M4A1",
       "weaponType": "rifle",
       "weaponUniqueId": "redacted",
       "timeToDamage": -1
@@ -147422,7 +147422,7 @@
       "victimTeamName": "Team B",
       "isVictimControllingBot": false,
       "hitgroup": 2,
-      "weaponName": "M4A4",
+      "weaponName": "M4A1",
       "weaponType": "rifle",
       "weaponUniqueId": "redacted",
       "timeToDamage": 172
@@ -147974,7 +147974,7 @@
       "victimTeamName": "Team B",
       "isVictimControllingBot": false,
       "hitgroup": 2,
-      "weaponName": "M4A4",
+      "weaponName": "M4A1",
       "weaponType": "rifle",
       "weaponUniqueId": "redacted",
       "timeToDamage": 1109
@@ -148020,7 +148020,7 @@
       "victimTeamName": "Team B",
       "isVictimControllingBot": false,
       "hitgroup": 7,
-      "weaponName": "M4A4",
+      "weaponName": "M4A1",
       "weaponType": "rifle",
       "weaponUniqueId": "redacted",
       "timeToDamage": -1
@@ -149431,7 +149431,7 @@
     {
       "tick": 39835,
       "roundNumber": 7,
-      "healthDamage": 38,
+      "healthDamage": 39,
       "armorDamage": 1,
       "attackerSteamId": 76561199064836174,
       "attackerSide": 2,
@@ -149546,7 +149546,7 @@
     {
       "tick": 41658,
       "roundNumber": 7,
-      "healthDamage": 26,
+      "healthDamage": 27,
       "armorDamage": 3,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 2,
@@ -149615,7 +149615,7 @@
     {
       "tick": 41671,
       "roundNumber": 7,
-      "healthDamage": 0,
+      "healthDamage": 8,
       "armorDamage": 5,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 2,
@@ -150305,7 +150305,7 @@
     {
       "tick": 49753,
       "roundNumber": 8,
-      "healthDamage": 0,
+      "healthDamage": 74,
       "armorDamage": 15,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -150765,7 +150765,7 @@
     {
       "tick": 52172,
       "roundNumber": 9,
-      "healthDamage": 0,
+      "healthDamage": 100,
       "armorDamage": 0,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 2,
@@ -151662,7 +151662,7 @@
     {
       "tick": 58246,
       "roundNumber": 10,
-      "healthDamage": 0,
+      "healthDamage": 100,
       "armorDamage": 16,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -152582,7 +152582,7 @@
     {
       "tick": 65777,
       "roundNumber": 11,
-      "healthDamage": 26,
+      "healthDamage": 27,
       "armorDamage": 3,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -152605,7 +152605,7 @@
     {
       "tick": 65783,
       "roundNumber": 11,
-      "healthDamage": 0,
+      "healthDamage": 73,
       "armorDamage": 0,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 2,
@@ -154146,7 +154146,7 @@
     {
       "tick": 77613,
       "roundNumber": 13,
-      "healthDamage": 9,
+      "healthDamage": 10,
       "armorDamage": 0,
       "attackerSteamId": 0,
       "attackerSide": 0,
@@ -156193,7 +156193,7 @@
     {
       "tick": 90849,
       "roundNumber": 16,
-      "healthDamage": 77,
+      "healthDamage": 78,
       "armorDamage": 16,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 3,
@@ -156262,7 +156262,7 @@
     {
       "tick": 90871,
       "roundNumber": 16,
-      "healthDamage": 0,
+      "healthDamage": 22,
       "armorDamage": 4,
       "attackerSteamId": 76561199002382108,
       "attackerSide": 3,
@@ -156906,7 +156906,7 @@
     {
       "tick": 96290,
       "roundNumber": 17,
-      "healthDamage": 23,
+      "healthDamage": 24,
       "armorDamage": 5,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 3,
@@ -156998,7 +156998,7 @@
     {
       "tick": 96303,
       "roundNumber": 17,
-      "healthDamage": 23,
+      "healthDamage": 24,
       "armorDamage": 5,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 3,
@@ -157044,7 +157044,7 @@
     {
       "tick": 96310,
       "roundNumber": 17,
-      "healthDamage": 0,
+      "healthDamage": 29,
       "armorDamage": 6,
       "attackerSteamId": 76561199157434599,
       "attackerSide": 3,

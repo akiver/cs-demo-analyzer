@@ -10,8 +10,9 @@ import (
 
 	"github.com/akiver/cs-demo-analyzer/internal/converters"
 	"github.com/akiver/cs-demo-analyzer/internal/csv"
+	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"github.com/akiver/cs-demo-analyzer/internal/slice"
-	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/common"
+	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
 )
 
 func exportMatchToCSV(match *Match, outputPath string) error {
@@ -67,7 +68,7 @@ func exportMatchToCSV(match *Match, outputPath string) error {
 		}
 
 		winnerName := ""
-		winnerSide := common.TeamUnassigned
+		winnerSide := constants.SideUnassigned
 		if match.Winner != nil {
 			winnerName = match.Winner.Name
 			winnerSide = *match.Winner.CurrentSide
@@ -317,7 +318,7 @@ func exportMatchToCSV(match *Match, outputPath string) error {
 		writer := csv.NewFileWriter(outputPath + "_positions.csv")
 		defer writer.Close()
 		writer.Write(header)
-		err := match.eachPlayerPositions(func(chunk []*PlayerPosition) error {
+		err := modelaccess.EachPlayerPositions(match, func(chunk []*PlayerPosition) error {
 			for _, position := range chunk {
 				line := []string{
 					converters.IntToString(position.Tick),
@@ -626,7 +627,7 @@ func exportMatchToCSV(match *Match, outputPath string) error {
 		writer := csv.NewFileWriter(outputPath + "_chicken_positions.csv")
 		defer writer.Close()
 		writer.Write(header)
-		err := match.eachChickenPositions(func(chunk []*ChickenPosition) error {
+		err := modelaccess.EachChickenPositions(match, func(chunk []*ChickenPosition) error {
 			for _, position := range chunk {
 				line := []string{
 					converters.IntToString(position.Tick),
@@ -1075,7 +1076,7 @@ func exportMatchToCSV(match *Match, outputPath string) error {
 		writer := csv.NewFileWriter(outputPath + "_grenade_positions.csv")
 		defer writer.Close()
 		writer.Write(header)
-		err := match.eachGrenadePositions(func(chunk []*GrenadePosition) error {
+		err := modelaccess.EachGrenadePositions(match, func(chunk []*GrenadePosition) error {
 			for _, position := range chunk {
 				line := []string{
 					converters.IntToString(position.Tick),
@@ -1416,7 +1417,7 @@ func exportMatchToCSV(match *Match, outputPath string) error {
 		writer := csv.NewFileWriter(outputPath + "_inferno_positions.csv")
 		defer writer.Close()
 		writer.Write(header)
-		err := match.eachInfernoPositions(func(chunk []*InfernoPosition) error {
+		err := modelaccess.EachInfernoPositions(match, func(chunk []*InfernoPosition) error {
 			for _, position := range chunk {
 				var convexHull2D string
 				for index, point := range position.ConvexHull2D {
@@ -1523,7 +1524,7 @@ func exportMatchToCSV(match *Match, outputPath string) error {
 		writer := csv.NewFileWriter(outputPath + "_hostage_positions.csv")
 		defer writer.Close()
 		writer.Write(header)
-		err := match.eachHostagePositions(func(chunk []*HostagePosition) error {
+		err := modelaccess.EachHostagePositions(match, func(chunk []*HostagePosition) error {
 			for _, position := range chunk {
 				line := []string{
 					converters.IntToString(position.Tick),

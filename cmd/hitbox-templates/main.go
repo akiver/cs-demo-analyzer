@@ -21,6 +21,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -32,8 +33,8 @@ import (
 
 	"github.com/akiver/cs-demo-analyzer/internal/visibility"
 	"github.com/golang/geo/r3"
-	dem "github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs"
-	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/events"
+	dem "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs"
+	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
 )
 
 // A template is fitted on fewer samples than that only when no coarser template has more.
@@ -210,10 +211,10 @@ func joinDemo(demoIndex int, path string, captures map[string]captureLine) []sam
 	var samples []sample
 	captureCount := len(captures)
 	var originDistanceSum float64
-	parser.RegisterEventHandler(func(events.FrameDone) {
+	parser.On(func(events.FrameDone) {
 		tick := parser.GameState().IngameTick()
 		for _, player := range parser.GameState().Participants().Playing() {
-			key := captureKey(tick, strconv.FormatUint(player.SteamID64, 10))
+			key := captureKey(tick, strconv.FormatUint(player.SteamID64(), 10))
 			capture, ok := captures[key]
 			pawn := player.PlayerPawnEntity()
 			if !ok || !player.IsAlive() || pawn == nil {
@@ -256,7 +257,7 @@ func joinDemo(demoIndex int, path string, captures map[string]captureLine) []sam
 		}
 	})
 
-	if err := parser.ParseToEnd(); err != nil {
+	if err := parser.ParseToEnd(context.Background()); err != nil {
 		fmt.Printf("%s: %v\n", path, err)
 	}
 

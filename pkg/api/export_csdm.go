@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"math"
 	"os"
 	"slices"
@@ -24,7 +25,6 @@ import (
 	"github.com/akiver/cs-demo-analyzer/internal/slice"
 	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
 	"github.com/golang/geo/r2"
-	"github.com/markus-wa/demoinfocs-golang/v4/pkg/demoinfocs/common"
 )
 
 // Weapons order may change between frames, sorting them avoids detecting false state changes.
@@ -181,7 +181,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 
 	var writeMatch = func() {
 		winnerName := ""
-		winnerSide := common.TeamUnassigned
+		winnerSide := constants.SideUnassigned
 		if match.Winner != nil {
 			winnerName = match.Winner.Name
 			winnerSide = *match.Winner.CurrentSide
@@ -299,7 +299,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		}
 		type playerState struct {
 			isAlive           bool
-			side              common.Team
+			side              constants.Side
 			money             int
 			health            int
 			armor             int
@@ -454,7 +454,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			clear(orderedPositions)
 			orderedPositions = orderedPositions[:0]
 		}
-		err := match.eachPlayerPositions(func(chunk []*PlayerPosition) error {
+		err := modelaccess.EachPlayerPositions(match, func(chunk []*PlayerPosition) error {
 			joinedWeaponsCache = make(map[*PlayerWeapons]joinedWeapons)
 			positionCounts := make(map[playerRoundKey]int)
 			for _, position := range chunk {
@@ -572,7 +572,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		type playerRoundSamples struct {
 			steamID     uint64
 			roundNumber int
-			side        common.Team
+			side        constants.Side
 			ticks       []byte
 			x           []byte
 			y           []byte
@@ -790,14 +790,14 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			clear(orderedPositions)
 			orderedPositions = orderedPositions[:0]
 		}
-		err := match.eachChickenPositions(func(chunk []*ChickenPosition) error {
+		err := modelaccess.EachChickenPositions(match, func(chunk []*ChickenPosition) error {
 			for _, position := range chunk {
 				if position.RoundNumber != currentRoundNumber {
 					writeRoundRows()
 					currentRoundNumber = position.RoundNumber
 				}
 				key := chickenRoundKey{
-					chickenID:   position.chickenID,
+					chickenID:   modelaccess.ChickenID(position),
 					roundNumber: position.RoundNumber,
 				}
 				chicken, exists := positionsPerChicken[key]
@@ -1068,7 +1068,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		var orderedPositions []*projectilePositions
 		// The rows are per projectile and a projectile thrown at the end of a round may still fly during the next
 		// one (so in the next chunk), the rows are written once all the chunks are processed.
-		err := match.eachGrenadePositions(func(chunk []*GrenadePosition) error {
+		err := modelaccess.EachGrenadePositions(match, func(chunk []*GrenadePosition) error {
 			for _, position := range chunk {
 				projectile, exists := positionsPerProjectile[position.ProjectileID]
 				if !exists {
@@ -1318,7 +1318,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 		var orderedHulls []*infernoHulls
 		// The rows are per inferno and an inferno may still burn when the next round starts (so in the next chunk),
 		// the rows are written once all the chunks are processed.
-		err := match.eachInfernoPositions(func(chunk []*InfernoPosition) error {
+		err := modelaccess.EachInfernoPositions(match, func(chunk []*InfernoPosition) error {
 			for _, position := range chunk {
 				inferno, exists := hullsPerInferno[position.UniqueID]
 				if !exists {
@@ -1405,7 +1405,7 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			stateTicks  []byte
 			states      []byte
 			lastTick    int
-			lastState   common.HostageState
+			lastState   constants.HostageState
 		}
 
 		writer := csv.NewFileWriter(outputPath + "_hostage_positions.csv")
@@ -1434,15 +1434,16 @@ func exportMatchForCSDM(match *Match, outputPath string) error {
 			clear(orderedPositions)
 			orderedPositions = orderedPositions[:0]
 		}
-		err := match.eachHostagePositions(func(chunk []*HostagePosition) error {
+		err := modelaccess.EachHostagePositions(match, func(chunk []*HostagePosition) error {
 			for _, position := range chunk {
 				if position.RoundNumber != currentRoundNumber {
 					writeRoundRows()
 					currentRoundNumber = position.RoundNumber
 				}
+				entityID, serialNum := modelaccess.HostageEntity(position)
 				key := hostageRoundKey{
-					entityID:    position.entityID,
-					serialNum:   position.serialNum,
+					entityID:    entityID,
+					serialNum:   serialNum,
 					roundNumber: position.RoundNumber,
 				}
 				hostage, exists := positionsPerHostage[key]
