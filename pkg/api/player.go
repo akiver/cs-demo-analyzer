@@ -497,15 +497,29 @@ func (player *Player) FirstTradeDeathCount() int {
 	return firstTradeDeathCount
 }
 
+// FirstTradeKillCount returns the number of rounds where the player revenged the first death of the round, it's the
+// counterpart of FirstTradeDeathCount.
 func (player *Player) FirstTradeKillCount() int {
 	var firstTradeKillCount int
 	for _, kills := range player.match.KillsByRound() {
+		var firstKill *Kill
 		for _, kill := range kills {
-			if kill.IsKillerControllingBot || kill.IsSuicide() || kill.IsTeamKill() {
+			if firstKill == nil {
+				if !kill.IsVictimControllingBot && !kill.IsSuicide() && !kill.IsTeamKill() {
+					firstKill = kill
+				}
 				continue
 			}
 
-			if kill.KillerSteamID64 == player.SteamID64 && kill.IsTradeKill {
+			if !firstKill.IsTradeDeath {
+				break
+			}
+
+			if !kill.IsTradeKill || !kill.avenges(firstKill) {
+				continue
+			}
+
+			if kill.KillerSteamID64 == player.SteamID64 && !kill.IsKillerControllingBot {
 				firstTradeKillCount++
 			}
 

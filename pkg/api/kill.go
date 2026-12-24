@@ -65,6 +65,17 @@ func (kill *Kill) IsTeamKill() bool {
 	return kill.KillerSide == kill.VictimSide
 }
 
+// avenges reports whether the kill revenged the victim of a previous kill of the round.
+// A teammate of the killer who was killed by the player who just died.
+func (kill *Kill) avenges(previousKill *Kill) bool {
+	return kill.RoundNumber == previousKill.RoundNumber &&
+		kill.KillerSteamID64 != 0 &&
+		!kill.IsTeamKill() &&
+		kill.VictimSteamID64 == previousKill.KillerSteamID64 &&
+		kill.VictimSide == previousKill.KillerSide &&
+		kill.KillerSide == previousKill.VictimSide
+}
+
 func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 	if event.Weapon == nil {
 		fmt.Println("Player kill event without weapon occurred")
@@ -108,16 +119,6 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 		}
 	}
 
-	var isTradeKill bool
-	for _, kill := range analyzer.match.Kills {
-		if kill.RoundNumber == analyzer.currentRound.Number && killerSteamID != 0 {
-			if kill.KillerSteamID64 == event.Victim.SteamID64 && !analyzer.secondsHasPassedSinceTick(tradeKillDelaySeconds, kill.Tick) {
-				isTradeKill = true
-				kill.IsTradeDeath = true
-			}
-		}
-	}
-
 	var assisterName string
 	var assisterSteamID uint64
 	var assisterSide common.Team
@@ -154,7 +155,7 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 
 	victimPosition := event.Victim.Position()
 
-	return &Kill{
+	kill := &Kill{
 		Tick:                     analyzer.currentTick(),
 		RoundNumber:              analyzer.currentRound.Number,
 		KillerName:               killerName,
@@ -190,11 +191,19 @@ func newKillFromGameEvent(analyzer *Analyzer, event events.Kill) *Kill {
 		AssisterX:                assisterX,
 		AssisterY:                assisterY,
 		AssisterZ:                assisterZ,
-		IsTradeKill:              isTradeKill,
 		IsAssistedFlash:          event.AssistedFlash,
 		IsThroughSmoke:           event.ThroughSmoke,
 		IsNoScope:                event.NoScope,
 		Distance:                 distance,
 		TimeToKill:               noTimeToDamage,
 	}
+
+	for _, previousKill := range match.Kills {
+		if kill.avenges(previousKill) && !analyzer.secondsHasPassedSinceTick(tradeKillDelaySeconds, previousKill.Tick) {
+			kill.IsTradeKill = true
+			previousKill.IsTradeDeath = true
+		}
+	}
+
+	return kill
 }

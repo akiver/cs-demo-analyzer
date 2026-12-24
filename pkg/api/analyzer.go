@@ -1057,6 +1057,10 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 			return
 		}
 
+		if event.Player == nil {
+			return
+		}
+
 		analyzer.bombPlantPosition = event.Player.LastAlivePosition
 
 		bombPlanted := newBombPlanted(analyzer, event)
