@@ -30,6 +30,16 @@ const (
 	equipmentValueDelaySeconds = 7
 )
 
+// Values of m_nMatchAbortedEarlyReason when VAC cancelled a CS2 match.
+// They are the suffixes of the EomCancelReasonX panels in the game file panorama/layout/endofmatch.xml.
+// The value 2 is a network interruption, it's not related to VAC.
+const (
+	// VAC Live detected a cheater.
+	matchAbortedEarlyReasonVacLive = 1
+	// VACNet detected irregular gameplay.
+	matchAbortedEarlyReasonAbnormalBehavior = 3
+)
+
 type Analyzer struct {
 	parser             dem.Parser
 	match              *Match
@@ -1548,14 +1558,10 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 				abortedProp := entity.Property("m_pGameRules.m_nMatchAbortedEarlyReason")
 				if abortedProp != nil {
 					abortedProp.OnUpdate(func(val st.PropertyValue) {
-						reason := val.Int()
-						if reason == 0 {
-							return
+						switch val.Int() {
+						case matchAbortedEarlyReasonVacLive, matchAbortedEarlyReasonAbnormalBehavior:
+							analyzer.match.HasVacLiveBan = true
 						}
-
-						// TODO notImplemented Find a demo with a VAC live ban to get the correct value
-						fmt.Println("Match aborted with reason", reason)
-						analyzer.match.HasVacLiveBan = true
 					})
 				} else {
 					// Old demos
