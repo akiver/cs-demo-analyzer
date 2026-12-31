@@ -23,7 +23,7 @@ func newPlayerFlashed(analyzer *Analyzer, event events.PlayerFlashed) *PlayerFla
 	return &PlayerFlashed{
 		Tick:                     analyzer.currentTick(),
 		RoundNumber:              analyzer.currentRound.Number,
-		Duration:                 float32(event.Player.FlashDuration().Seconds()),
+		Duration:                 float32(event.Player.BlindDuration().Seconds()),
 		FlashedName:              event.Player.Name(),
 		FlashedSteamID64:         event.Player.SteamID64(),
 		FlashedSide:              constants.Side(event.Player.Team()),

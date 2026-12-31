@@ -148,7 +148,6 @@ func Analyze(file io.Reader, demo *d.Demo, options shared.AnalyzeOptions) (*Matc
 		// before the first Player.Velocity() call, otherwise it returns 0.
 		dem.WithEagerVelocityTracking(true),
 	)
-	defer parser.Close()
 
 	if demo.IsSource2() && demo.Type == constants.DemoTypePOV {
 		return nil, errors.New("cs2 pov demos are not supported (CS2POVDemosNotSupported)")

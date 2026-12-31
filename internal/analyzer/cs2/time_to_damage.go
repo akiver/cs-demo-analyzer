@@ -280,7 +280,7 @@ func newPlayerSnapshot(player *common.Player) playerSnapshot {
 		pitch:            normalizePitch(float64(player.ViewDirectionY())),
 		fovTanHorizontal: fovTanHorizontal,
 		fovTanVertical:   fovTanVertical,
-		isBlinded:        player.FlashDurationRemaining().Seconds() > blindedMinRemainingSeconds,
+		isBlinded:        player.BlindDurationRemaining().Seconds() > blindedMinRemainingSeconds,
 	}
 
 	stance := visibility.StanceOf(snapshot.eyesHeight(), player.IsAirborne())

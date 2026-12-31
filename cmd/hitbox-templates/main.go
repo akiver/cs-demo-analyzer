@@ -206,7 +206,6 @@ func joinDemo(demoIndex int, path string, captures map[string]captureLine) []sam
 	defer file.Close()
 
 	parser := dem.NewParser(file)
-	defer parser.Close()
 
 	var samples []sample
 	captureCount := len(captures)
