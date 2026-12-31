@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
 	"io"
 	"os"
 )
@@ -70,38 +71,38 @@ func writeMatchJSON(w io.Writer, match *Match, minify bool) error {
 
 	// The MatchJSON value is marshalled rather than the match so that Match.MarshalJSON, which marshals the whole
 	// document in memory, isn't called.
-	return jsonv2.MarshalWrite(w, match.toJSON(), options...)
+	return jsonv2.MarshalWrite(w, modelaccess.MatchJSON(match), options...)
 }
 
 // positionsMarshalers returns marshalers of the match's position slices that stream the positions a round at a time,
-// including the ones spooled to disk during the analysis which aren't in the slices, see Match.eachPlayerPositions().
+// including the ones spooled to disk during the analysis which aren't in the slices, see modelaccess.EachPlayerPositions().
 func positionsMarshalers(match *Match) *jsonv2.Marshalers {
 	return jsonv2.JoinMarshalers(
 		jsonv2.MarshalToFunc(func(encoder *jsontext.Encoder, _ []*PlayerPosition) error {
-			return marshalPositions(encoder, match.eachPlayerPositions)
+			return marshalPositions(encoder, match, modelaccess.EachPlayerPositions)
 		}),
 		jsonv2.MarshalToFunc(func(encoder *jsontext.Encoder, _ []*GrenadePosition) error {
-			return marshalPositions(encoder, match.eachGrenadePositions)
+			return marshalPositions(encoder, match, modelaccess.EachGrenadePositions)
 		}),
 		jsonv2.MarshalToFunc(func(encoder *jsontext.Encoder, _ []*InfernoPosition) error {
-			return marshalPositions(encoder, match.eachInfernoPositions)
+			return marshalPositions(encoder, match, modelaccess.EachInfernoPositions)
 		}),
 		jsonv2.MarshalToFunc(func(encoder *jsontext.Encoder, _ []*ChickenPosition) error {
-			return marshalPositions(encoder, match.eachChickenPositions)
+			return marshalPositions(encoder, match, modelaccess.EachChickenPositions)
 		}),
 		jsonv2.MarshalToFunc(func(encoder *jsontext.Encoder, _ []*HostagePosition) error {
-			return marshalPositions(encoder, match.eachHostagePositions)
+			return marshalPositions(encoder, match, modelaccess.EachHostagePositions)
 		}),
 	)
 }
 
 // marshalPositions writes the positions yielded by each as a JSON array.
-func marshalPositions[T any](encoder *jsontext.Encoder, each func(fn func(positions []T) error) error) error {
+func marshalPositions[T any](encoder *jsontext.Encoder, match *Match, each func(match *Match, fn func(positions []T) error) error) error {
 	if err := encoder.WriteToken(jsontext.BeginArray); err != nil {
 		return err
 	}
 
-	err := each(func(positions []T) error {
+	err := each(match, func(positions []T) error {
 		for _, position := range positions {
 			if err := jsonv2.MarshalEncode(encoder, position); err != nil {
 				return err

@@ -1,0 +1,45 @@
+package cs2
+
+import (
+	"github.com/akiver/cs-demo-analyzer/internal/modelaccess"
+	"github.com/akiver/cs-demo-analyzer/pkg/api/constants"
+	events "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/events"
+	"github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/msg"
+)
+
+func createValveAnalyzer(analyzer *Analyzer) {
+	parser := analyzer.parser
+	match := analyzer.match
+	analyzer.matchStarted = parser.GameState().IsMatchStarted
+
+	parser.OnNetMessage(func(srvInfo *msg.CSVCMsg_ServerInfo) {
+		modelaccess.SetGameModeStr(match, constants.GameModeStr(srvInfo.GameSessionConfig.GetGamemode()))
+	})
+
+	parser.On(func(event events.MatchStart) {
+		currentRound := analyzer.currentRound
+		currentRound.StartTick = analyzer.currentTick()
+		analyzer.updateTeamNames()
+	})
+
+	parser.On(func(event events.MatchStartedChanged) {
+		isMatchStarted := !event.OldIsStarted && event.NewIsStarted
+		if isMatchStarted {
+			currentRound := analyzer.currentRound
+			currentRound.TeamASide = *match.TeamA.CurrentSide
+			currentRound.TeamBSide = *match.TeamB.CurrentSide
+		}
+	})
+
+	parser.On(func(event events.GameHalfEnded) {
+		analyzer.isFirstRoundOfHalf = true
+	})
+
+	parser.On(analyzer.defaultRoundFreezetimeChangedHandler)
+
+	parser.On(analyzer.defaultRoundStartHandler)
+
+	parser.On(analyzer.defaultRoundEndOfficiallyHandler)
+
+	parser.On(analyzer.defaultAnnouncementWinPanelMatchHandler)
+}
