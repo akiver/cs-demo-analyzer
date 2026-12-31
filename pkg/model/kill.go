@@ -58,3 +58,14 @@ func (kill *Kill) IsSuicide() bool {
 func (kill *Kill) IsTeamKill() bool {
 	return kill.KillerSide == kill.VictimSide
 }
+
+// avenges reports whether the kill revenged the victim of a previous kill of the round.
+// A teammate of the killer who was killed by the player who just died.
+func (kill *Kill) avenges(previousKill *Kill) bool {
+	return kill.RoundNumber == previousKill.RoundNumber &&
+		kill.KillerSteamID64 != 0 &&
+		!kill.IsTeamKill() &&
+		kill.VictimSteamID64 == previousKill.KillerSteamID64 &&
+		kill.VictimSide == previousKill.KillerSide &&
+		kill.KillerSide == previousKill.VictimSide
+}

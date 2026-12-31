@@ -20,6 +20,7 @@ var (
 	HostageEntity          any
 	SetHostageEntity       any
 	SetIsUtilityDamage     any
+	Avenges                any
 	SpoolPositions         any
 	SpillPositions         any
 	PositionsSpoolError    any

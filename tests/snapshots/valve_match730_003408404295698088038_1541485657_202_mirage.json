@@ -175,7 +175,7 @@
       "firstTradeDeathCount": 0,
       "tradeDeathCount": 1,
       "tradeKillCount": 1,
-      "firstTradeKillCount": 0,
+      "firstTradeKillCount": 1,
       "oneKillCount": 4,
       "twoKillCount": 3,
       "threeKillCount": 0,
@@ -4256,7 +4256,7 @@
       "isThroughSmoke": false,
       "isNoScope": false,
       "isTradeKill": false,
-      "isTradeDeath": true,
+      "isTradeDeath": false,
       "distance": 6.7208853,
       "timeToKill": -1
     },
@@ -4299,7 +4299,7 @@
       "isAssistedFlash": false,
       "isThroughSmoke": false,
       "isNoScope": false,
-      "isTradeKill": true,
+      "isTradeKill": false,
       "isTradeDeath": false,
       "distance": 0,
       "timeToKill": -1

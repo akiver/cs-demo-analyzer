@@ -26,6 +26,7 @@ func init() {
 		position.serialNum = serialNum
 	}
 	hooks.SetIsUtilityDamage = func(damage *Damage, isUtilityDamage bool) { damage.isUtilityDamage = isUtilityDamage }
+	hooks.Avenges = (*Kill).avenges
 	hooks.SpoolPositions = (*Match).spoolPositions
 	hooks.SpillPositions = (*Match).spillPositions
 	hooks.PositionsSpoolError = (*Match).positionsSpoolError
