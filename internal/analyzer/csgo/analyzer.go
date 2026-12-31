@@ -130,13 +130,15 @@ func ticksPerSecondFromTickRate(tickRate float64) int {
 	return ticksPerSecond
 }
 
-// Analyze analyzes a CS:GO demo with demoinfocs-golang v4.
+// Analyze analyzes a CS:GO or CS2 demo with demoinfocs-golang v4.
 // file is the demo's content, demo what is known about it before parsing (see internal/demo).
 // When options.SpoolPositions is set, the returned match must be closed with modelaccess.ClosePositionsSpool().
 func Analyze(file io.Reader, demo *d.Demo, options shared.AnalyzeOptions) (*Match, error) {
 	parserConfig := dem.DefaultParserConfig
 	parserConfig.NetMessageDecryptionKey = demo.NetMessageDecryptionPublicKey
 	parserConfig.DisableMimicSource1Events = demo.Type == constants.DemoTypePOV
+	// Older CS2 demos don't network the players velocity, it's derived from their positions which must be tracked
+	// before the first Player.Velocity() call, otherwise it returns 0.
 	parserConfig.EagerVelocityTracking = true
 
 	parser := dem.NewParserWithConfig(file, parserConfig)
@@ -256,8 +258,10 @@ func Analyze(file io.Reader, demo *d.Demo, options shared.AnalyzeOptions) (*Matc
 		return nil, err
 	}
 
-	// CS:GO demos have the playback info in their header.
-	// We fallback to the parser's internal values if they're missing.
+	// Required for CS2 demos, the following data are available only at the end of the parsing in the CDemoFileInfo message.
+	// The parser updates the header values when the CDemoFileInfo message is parsed.
+	// Unfortunately, some CS2 demos may not contain this message and so the header values are not updated.
+	// We fallback to the parser's internal values in such cases. CS:GO demos have the playback info in their header.
 	header := parser.Header()
 	match.TickCount = header.PlaybackTicks
 	if match.TickCount == 0 {
