@@ -870,6 +870,11 @@ func (analyzer *Analyzer) registerCommonHandlers(includePositions bool) {
 
 	missingGameEventDescriptorsWarnCount := 0
 	parser.On(func(event events.ParserWarn) {
+		// Demos contain messages that Valve doesn't define in its protobuf files (anymore), none of them is needed here.
+		if event.Type == events.WarnTypeUnknownProtobufMessage {
+			return
+		}
+
 		fmt.Println(event)
 		if event.Type != events.WarnTypeGameEventBeforeDescriptors {
 			return
