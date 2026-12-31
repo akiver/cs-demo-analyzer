@@ -79,6 +79,11 @@ func SetIsUtilityDamage(damage *model.Damage, isUtilityDamage bool) {
 	hooks.SetIsUtilityDamage.(func(*model.Damage, bool))(damage, isUtilityDamage)
 }
 
+// Avenges reports whether the kill revenged the victim of a previous kill of the round.
+func Avenges(kill *model.Kill, previousKill *model.Kill) bool {
+	return hooks.Avenges.(func(*model.Kill, *model.Kill) bool)(kill, previousKill)
+}
+
 // SpoolPositions stores the positions of the rounds that are over in a temporary file instead of keeping them in
 // memory, the match must be closed with ClosePositionsSpool once exported.
 func SpoolPositions(match *model.Match) error {
