@@ -262,9 +262,9 @@ func Analyze(file io.Reader, demo *d.Demo, options shared.AnalyzeOptions) (*Matc
 
 	err := parser.ParseToEnd(ctx)
 	// Do not stop if the demo is truncated or contains data that can't be decoded, usually the error occurs at the
-	// end of the parsing. Depending on how far we were able to parse the demo we may still have data.
+	// end of the parsing. Without any player the error occurred before the match, there is no data to return.
 	isCorruptedDemo := errors.Is(err, dem.ErrUnexpectedEndOfDemo) || errors.Is(err, dem.ErrDecodeFailed)
-	if err != nil && !isCorruptedDemo {
+	if err != nil && (!isCorruptedDemo || len(match.PlayersBySteamID) == 0) {
 		modelaccess.ClosePositionsSpool(&match)
 		return nil, err
 	}
