@@ -22,8 +22,8 @@ func resetPlayerWeapons(w *PlayerWeapons) {
 // PlayerWeapons with sorted copies of current's lists. Player positions are created for every player on every frame
 // while inventories change a few times per round, so sharing the weapons between consecutive positions keeps
 // the six lists out of each position.
-// The copies are sorted because current is built by ranging the inventory map, whose order differs on every run;
-// comparing before sorting keeps the sort out of the common case where the inventory didn't change.
+// The copies are sorted by name because Player.Weapons() is in entity ID order; comparing before sorting keeps the sort
+// out of the common case where the inventory didn't change.
 func internPlayerWeapons(previous *PlayerWeapons, current *PlayerWeapons) *PlayerWeapons {
 	if previous != nil &&
 		sameWeapons(previous.Equipments, current.Equipments) &&
